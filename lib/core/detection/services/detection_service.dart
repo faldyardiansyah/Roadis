@@ -147,7 +147,8 @@ class DetectionService {
       y2 = y2.clamp(0.0, original.height.toDouble()).toDouble();
 
       final boxArea = (x2 - x1) * (y2 - y1);
-      if (boxArea / imgArea < minBoxRatio) continue;
+      final areaRatio = boxArea / imgArea;
+      if (areaRatio < minBoxRatio) continue;
 
       final className = kYoloClassNames[bestClass];
       candidates.add(
@@ -160,11 +161,28 @@ class DetectionService {
           y1: y1,
           x2: x2,
           y2: y2,
+          severity: _estimateSeverity(className, areaRatio),
         ),
       );
     }
 
     return _nonMaxSuppression(candidates);
+  }
+
+  /// Estimasi tingkat keparahan berdasarkan jenis kerusakan & rasio luas bounding box.
+  String _estimateSeverity(String className, double areaRatio) {
+    if (className == 'pothole' || className == 'rutting') {
+      if (areaRatio >= 0.28) return 'berat';
+      if (areaRatio >= 0.10) return 'sedang';
+      return 'ringan';
+    }
+    if (className == 'alligator cracking' || className == 'edge cracking') {
+      if (areaRatio >= 0.35) return 'berat';
+      if (areaRatio >= 0.14) return 'sedang';
+      return 'ringan';
+    }
+    if (areaRatio >= 0.30) return 'sedang';
+    return 'ringan';
   }
 
   // rata" kecerahan di bawah 60 dianggap gelap

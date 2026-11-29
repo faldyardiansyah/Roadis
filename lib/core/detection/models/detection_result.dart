@@ -1,9 +1,11 @@
-class  DetectionResult {
+class DetectionResult {
   final int classId;
   final String className;
   final String displayName;
   final double confidence;
   final double x1, y1, x2, y2;
+  final String? severity;
+  final bool isRoad;
 
   DetectionResult({
     required this.classId,
@@ -14,6 +16,8 @@ class  DetectionResult {
     required this.y1,
     required this.x2,
     required this.y2,
+    this.severity,
+    this.isRoad = true,
   });
 
     // buat ganti ke persen 

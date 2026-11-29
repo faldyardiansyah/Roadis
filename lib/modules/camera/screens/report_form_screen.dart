@@ -14,6 +14,7 @@ import 'package:photo_view/photo_view.dart';
 import 'package:roadis/core/detection/models/detection_result.dart';
 import 'package:roadis/core/detection/services/detection_service.dart';
 import 'package:roadis/core/detection/services/groq_service.dart';
+import 'package:roadis/core/laporan/models/laporan_model.dart';
 import 'package:roadis/core/laporan/models/wilayah_model.dart';
 import 'package:roadis/modules/camera/controllers/report_form_controller.dart';
 import 'package:roadis/utils/app_colors.dart';
@@ -1019,8 +1020,39 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
                         d.displayName,
                         style: _text(17, weight: FontWeight.w800),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 4),
                       Text('Jenis kerusakan terdeteksi', style: _body),
+                      const SizedBox(height: 6),
+                      Builder(
+                        builder: (_) {
+                          final effectiveSeverity =
+                              (d.confidence >= 0.85 &&
+                                      (d.severity == 'ringan' ||
+                                          d.severity == 'sedang' ||
+                                          d.severity == 'berat'))
+                                  ? d.severity
+                                  : 'belum_dinilai';
+                          final sevColor = effectiveSeverity.severityColor;
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: sevColor.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              'Tingkat: ${effectiveSeverity.severityLabel}',
+                              style: _text(
+                                10.5,
+                                weight: FontWeight.w700,
+                                color: sevColor,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),

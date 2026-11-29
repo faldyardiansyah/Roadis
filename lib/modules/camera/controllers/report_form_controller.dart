@@ -406,6 +406,15 @@ class ReportFormController extends GetxController {
         'Authorization': 'Bearer $token',
       });
 
+      final det = detection;
+      final autoSeverity = (det != null &&
+              det.confidence >= 0.85 &&
+              (det.severity == 'ringan' ||
+                  det.severity == 'sedang' ||
+                  det.severity == 'berat'))
+          ? det.severity!
+          : 'belum_dinilai';
+
       request.fields.addAll({
         'judul': judul,
         'deskripsi': deskripsi,
@@ -413,7 +422,7 @@ class ReportFormController extends GetxController {
         'wilayah_id': wilayahId.toString(),
         'latitude': point.latitude.toString(),
         'longitude': point.longitude.toString(),
-        'severity': 'belum_dinilai',
+        'severity': autoSeverity,
       });
 
       if (detection != null) {

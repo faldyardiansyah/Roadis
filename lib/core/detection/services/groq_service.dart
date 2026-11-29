@@ -72,30 +72,38 @@ sesuai daftar ini:
    Ciri: Retakan melintang memotong arah jalan.
 
 ATURAN:
-- Pilih hanya satu kategori yang paling dominan.
+- Periksa terlebih dahulu apakah gambar benar-benar menunjukkan permukaan jalan (aspal, beton, tanah, atau paving). Jika BUKAN jalan (misal bantal, kasur, tembok, wajah, benda dalam ruangan), set "is_road": false dan "class_name": "none".
+- Pilih hanya satu kategori kerusakan yang paling dominan.
+- Tentukan tingkat keparahan "severity" secara objektif sesuai kondisi nyata pada foto (JANGAN selalu memilih "berat"):
+  * "ringan": retak rambut, tambalan tipis, atau lubang kecil/dangkal yang belum membahayakan.
+  * "sedang": retak buaya, bergelombang, atau beberapa lubang ukuran sedang.
+  * "berat": lubang sangat besar/dalam, jalan amblas, atau kerusakan parah yang sangat membahayakan pengendara.
 - Jangan mengarang kerusakan yang tidak terlihat.
 - Gunakan nama class_name persis seperti daftar di atas.
-- Jika gambar bukan jalan atau tidak ditemukan kerusakan,
-  gunakan class_name "none".
+- Jika gambar bukan jalan atau tidak ditemukan kerusakan, gunakan class_name "none".
 - Confidence berupa angka antara 0.0 sampai 1.0.
 - Keterangan menggunakan bahasa Indonesia.
 
-Kembalikan HANYA JSON valid dengan format:
+Kembalikan HANYA JSON valid dengan format (contoh untuk kerusakan ringan):
 
 {
-  "class_name": "pothole",
-  "display_name": "Lubang Jalan",
-  "confidence": 0.92,
-  "keterangan": "Terlihat lubang pada permukaan jalan."
+  "is_road": true,
+  "class_name": "longitudinal cracking",
+  "display_name": "Retak Memanjang",
+  "severity": "ringan",
+  "confidence": 0.90,
+  "keterangan": "Terlihat retak memanjang tipis pada permukaan jalan."
 }
 
-Jika tidak ditemukan kerusakan:
+Jika bukan foto jalan atau tidak ditemukan kerusakan:
 
 {
+  "is_road": false,
   "class_name": "none",
   "display_name": "Tidak Terdeteksi Kerusakan",
+  "severity": "belum_dinilai",
   "confidence": 0.0,
-  "keterangan": "Tidak ditemukan kerusakan jalan."
+  "keterangan": "Gambar bukan permukaan jalan atau tidak ditemukan kerusakan."
 }
 ''';
 
@@ -170,8 +178,28 @@ Jika tidak ditemukan kerusakan:
 
       final jsonResult = jsonDecode(cleanedContent);
 
+      final isRoadRaw = jsonResult['is_road'];
+      final isRoad = isRoadRaw == null
+          ? true
+          : (isRoadRaw == true || isRoadRaw.toString().toLowerCase() == 'true');
+
       final className =
           jsonResult['class_name']?.toString().trim() ?? 'none';
+
+      if (!isRoad) {
+        return DetectionResult(
+          classId: -1,
+          className: 'not_road',
+          displayName: 'Bukan Foto Jalan',
+          confidence: 0.0,
+          x1: 0,
+          y1: 0,
+          x2: 0,
+          y2: 0,
+          severity: 'belum_dinilai',
+          isRoad: false,
+        );
+      }
 
       // Tidak ada kerusakan jalan.
       if (className == 'none') {
@@ -192,6 +220,14 @@ Jika tidak ditemukan kerusakan:
           jsonResult['display_name']?.toString() ??
           className;
 
+      final rawSeverity =
+          jsonResult['severity']?.toString().toLowerCase().trim() ?? '';
+      final severity = (rawSeverity == 'ringan' ||
+              rawSeverity == 'sedang' ||
+              rawSeverity == 'berat')
+          ? rawSeverity
+          : 'belum_dinilai';
+
       final confidenceValue = jsonResult['confidence'];
 
       final confidence = confidenceValue is num
@@ -210,6 +246,8 @@ Jika tidak ditemukan kerusakan:
         y1: 0.1,
         x2: 0.9,
         y2: 0.9,
+        severity: severity,
+        isRoad: true,
       );
     } on http.ClientException catch (e) {
       throw Exception('Koneksi Groq gagal: ${e.message}');
