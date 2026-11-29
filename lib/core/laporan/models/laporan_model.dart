@@ -181,3 +181,31 @@ extension LaporanStatusX on String {
     }
   }
 }
+
+extension LaporanSeverityX on String? {
+  String get severityLabel {
+    switch ((this ?? '').toLowerCase().trim()) {
+      case 'ringan':
+        return 'Ringan';
+      case 'sedang':
+        return 'Sedang';
+      case 'berat':
+        return 'Berat';
+      default:
+        return 'Belum Dinilai';
+    }
+  }
+
+  Color get severityColor {
+    switch ((this ?? '').toLowerCase().trim()) {
+      case 'ringan':
+        return AppColors.greenColor;
+      case 'sedang':
+        return AppColors.yellowColor;
+      case 'berat':
+        return AppColors.redColor;
+      default:
+        return AppColors.greyColor;
+    }
+  }
+}

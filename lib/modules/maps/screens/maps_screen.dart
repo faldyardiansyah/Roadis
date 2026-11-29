@@ -1085,6 +1085,25 @@ class _DetailCard extends StatelessWidget {
                               ],
                             ),
                           ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: laporan.severity.severityColor.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              laporan.severity.severityLabel,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: laporan.severity.severityColor,
+                              ),
+                            ),
+                          ),
                           const Spacer(),
                           GestureDetector(
                             onTap: onClose,

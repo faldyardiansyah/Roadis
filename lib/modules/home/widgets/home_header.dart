@@ -143,24 +143,26 @@ class _HomeHeaderState extends State<HomeHeader> {
 
   Widget _avatar() {
     return Obx(() {
-      final nama = authC.user.value?.nama ?? 'Warga';
+      final user = authC.user.value;
+      final nama = user?.nama ?? 'Warga';
+      final fotoUrl = user?.profilPhoto;
+      final hasPhoto = fotoUrl != null && fotoUrl.isNotEmpty;
       final inisial = nama.trim().isEmpty ? 'W' : nama.trim()[0].toUpperCase();
-      return Container(
-        width: 46,
-        height: 46,
-        alignment: Alignment.center,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          shape: BoxShape.circle,
-        ),
-        child: Text(
-          inisial,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
-            color: AppColors.primaryColor,
-          ),
-        ),
+
+      return CircleAvatar(
+        radius: 23,
+        backgroundColor: Colors.white,
+        backgroundImage: hasPhoto ? NetworkImage(fotoUrl) : null,
+        child: hasPhoto
+            ? null
+            : Text(
+                inisial,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primaryColor,
+                ),
+              ),
       );
     });
   }

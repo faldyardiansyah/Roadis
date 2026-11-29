@@ -582,9 +582,28 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: laporan.severity.severityColor.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(
+                          laporan.severity.severityLabel,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            color: laporan.severity.severityColor,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       const Icon(
                         Icons.schedule_rounded,
                         size: 12,

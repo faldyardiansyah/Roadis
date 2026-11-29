@@ -355,7 +355,7 @@ class _DetailLaporanScreenState extends State<DetailLaporanScreen> {
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(20),
@@ -391,19 +391,30 @@ class _DetailLaporanScreenState extends State<DetailLaporanScreen> {
                           ],
                         ),
                       ),
-                      const Spacer(),
-                      Icon(
-                        Icons.schedule_rounded,
-                        size: 14,
-                        color: Colors.white.withOpacity(0.88),
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        laporan.waktuLaporan,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white.withOpacity(0.92),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Icon(
+                              Icons.schedule_rounded,
+                              size: 14,
+                              color: Colors.white.withOpacity(0.88),
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                laporan.waktuLaporan,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white.withOpacity(0.92),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -421,11 +432,11 @@ class _DetailLaporanScreenState extends State<DetailLaporanScreen> {
                       letterSpacing: -0.5,
                     ),
                   ),
-                  if (laporan.wilayahNama != null &&
-                      laporan.wilayahNama!.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      if (laporan.wilayahNama != null &&
+                          laporan.wilayahNama!.isNotEmpty) ...[
                         Icon(
                           Icons.location_on_rounded,
                           size: 14,
@@ -444,9 +455,46 @@ class _DetailLaporanScreenState extends State<DetailLaporanScreen> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                      ],
-                    ),
-                  ],
+                        const SizedBox(width: 8),
+                      ] else
+                        const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.18),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.white.withOpacity(0.32),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: laporan.severity.severityColor,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              'Tingkat: ${laporan.severity.severityLabel}',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
