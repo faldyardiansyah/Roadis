@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "1081510780391",
+    "project_id": "roadismobile",
+    "storage_bucket": "roadismobile.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1081510780391:android:748774809814ca28307142",
+        "android_client_info": {
+          "package_name": "com.example.roadis"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1081510780391-d1bj5fpfs8hd25vf995b8btl3akov3ad.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDZ_FUgCOoZiMQYWh2KTkVGyO_jPx7lk0Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1081510780391-d1bj5fpfs8hd25vf995b8btl3akov3ad.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
