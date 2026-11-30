@@ -20,6 +20,25 @@ class AuthController extends GetxController {
   final nameC = TextEditingController();
   final registerEmailC = TextEditingController();
   final registerPassC = TextEditingController();
+  final registerCaptchaC = TextEditingController();
+
+  final captchaId = ''.obs;
+  final captchaQuestion = ''.obs;
+  final isLoadingCaptcha = false.obs;
+
+  Future<void> loadCaptcha() async {
+    isLoadingCaptcha.value = true;
+    try {
+      final res = await _service.getCaptcha();
+      captchaId.value = res.captchaId;
+      captchaQuestion.value = res.question;
+      registerCaptchaC.clear();
+    } catch (_) {
+      captchaQuestion.value = 'Gagal memuat';
+    } finally {
+      isLoadingCaptcha.value = false;
+    }
+  }
 
   final Rxn<UserModel> user = Rxn<UserModel>();
 
@@ -110,6 +129,7 @@ class AuthController extends GetxController {
     final name = nameC.text.trim();
     final email = registerEmailC.text.trim();
     final password = registerPassC.text;
+    final captchaAnswer = registerCaptchaC.text.trim();
 
     if (name.isEmpty || email.isEmpty || password.isEmpty) {
       _error('Gagal', 'Semua field wajib diisi.');
@@ -121,6 +141,10 @@ class AuthController extends GetxController {
     }
     if (password.length < 6) {
       _error('Gagal', 'Kata sandi minimal 6 karakter.');
+      return;
+    }
+    if (captchaId.value.isEmpty || captchaAnswer.isEmpty) {
+      _error('Gagal', 'Silakan isi jawaban verifikasi keamanan.');
       return;
     }
 
@@ -139,11 +163,14 @@ class AuthController extends GetxController {
       name: name,
       email: email,
       password: password,
+      captchaId: captchaId.value,
+      captchaAnswer: captchaAnswer,
     );
 
     if (error != null) {
       Get.back();
       _error('Registrasi Gagal', error);
+      await loadCaptcha();
       return;
     }
 
@@ -152,6 +179,7 @@ class AuthController extends GetxController {
     nameC.clear();
     registerEmailC.clear();
     registerPassC.clear();
+    registerCaptchaC.clear();
 
     Get.back();
     Get.offAllNamed(AppRoutes.login);

@@ -24,16 +24,48 @@ class LoginResult {
 class AuthService {
   static const _headers = {'Content-Type': 'application/json'};
 
+  Future<({String captchaId, String question})> getCaptcha() async {
+    try {
+      final res = await http
+          .get(Uri.parse('${ApiConfig.baseUrl}/captcha'), headers: _headers)
+          .timeout(const Duration(seconds: 15));
+
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      if (res.statusCode == 200) {
+        final data = body['data'] as Map<String, dynamic>;
+        return (
+          captchaId: data['captcha_id']?.toString() ?? '',
+          question: data['question']?.toString() ?? '',
+        );
+      }
+      throw AuthException(
+        body['message']?.toString() ?? 'Gagal memuat CAPTCHA',
+      );
+    } on SocketException {
+      throw AuthException('Tidak bisa terhubung ke server');
+    } on http.ClientException {
+      throw AuthException('Tidak bisa terhubung ke server');
+    } on TimeoutException {
+      throw AuthException('Koneksi timeout, coba lagi');
+    } on FormatException {
+      throw AuthException('Respons server tidak valid');
+    }
+  }
+
   Future<String?> register({
     required String name,
     required String email,
     required String password,
+    required String captchaId,
+    required String captchaAnswer,
   }) async {
     try {
       await _post('/register', {
         'name': name,
         'email': email,
         'password': password,
+        'captcha_id': captchaId,
+        'captcha_answer': captchaAnswer,
       }, expected: 201);
       return null;
     } on AuthException catch (e) {
