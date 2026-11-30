@@ -87,6 +87,14 @@ class AuthService {
     return LoginResult(body['token'], UserModel.fromJson(body['user']));
   }
 
+  Future<LoginResult> loginWithGoogle({required String idToken}) async {
+    final body = await _post('/auth/google', {
+      'id_token': idToken,
+    }, expected: 200);
+
+    return LoginResult(body['token'], UserModel.fromJson(body['user']));
+  }
+
   Future<Map<String, dynamic>> getProfile() async {
     final token = SessionStorage.getToken();
 

@@ -328,7 +328,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                             ),
                                           ),
                                         ),
-                                        onPressed: () {},
+                                        onPressed: () => _c.signInWithGoogle(),
                                         child: Row(
                                           mainAxisAlignment:
                                               MainAxisAlignment.center,
