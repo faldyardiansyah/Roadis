@@ -154,13 +154,7 @@ class OnboardingScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    child: const Center(
-                      child: Icon(
-                        Icons.alt_route_rounded,
-                        size: 44,
-                        color: AppColors.primaryColor,
-                      ),
-                    ),
+                    child: Image.asset('assets/images/logo.png')
                   )
                       .animate()
                       .fadeIn(duration: 600.ms)

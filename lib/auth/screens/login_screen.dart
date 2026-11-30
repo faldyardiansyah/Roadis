@@ -114,10 +114,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                     color: Colors.white,
                                     borderRadius: BorderRadius.circular(16),
                                   ),
-                                  child: const Icon(
-                                    Icons.alt_route_rounded,
-                                    size: 30,
-                                    color: AppColors.primaryColor,
+                                  child: Center(
+                                    child: Image.asset('assets/images/logo.png')
                                   ),
                                 ),
                               ],
@@ -200,13 +198,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                                     materialTapTargetSize:
                                                         MaterialTapTargetSize
                                                             .shrinkWrap,
-                                                    shape:
-                                                        RoundedRectangleBorder(
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                5,
-                                                              ),
-                                                        ),
+                                                    shape: RoundedRectangleBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            5,
+                                                          ),
+                                                    ),
                                                     onChanged: (v) => setState(
                                                       () => _rememberMe =
                                                           v ?? false,
@@ -234,9 +231,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                               horizontal: 4,
                                             ),
                                             minimumSize: const Size(0, 32),
-                                            tapTargetSize:
-                                                MaterialTapTargetSize
-                                                    .shrinkWrap,
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
                                           ),
                                           child: Text(
                                             'Lupa kata sandi?',
@@ -453,15 +449,28 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             filled: true,
             fillColor: Colors.grey.shade50,
-            prefixIcon: Icon(prefixIcon, size: 22, color: Colors.grey.shade500),
+            prefixIcon: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppColors.primaryColor.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  prefixIcon,
+                  color: AppColors.primaryColor,
+                  size: 20,
+                ),
+              ),
+            ),
             suffixIcon: isPassword
                 ? IconButton(
                     onPressed: () =>
                         setState(() => _obscurePassword = !_obscurePassword),
                     icon: Icon(
                       _obscurePassword
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
+                          ? Icons.visibility_rounded
+                          : Icons.visibility_off_rounded,
                       size: 22,
                       color: Colors.grey.shade500,
                     ),

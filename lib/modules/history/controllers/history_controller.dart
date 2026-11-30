@@ -40,9 +40,9 @@ class HistoryController extends GetxController {
         final judul = e.judul.toLowerCase();
         final tipeKerusakan = e.tipeKerusakan.toLowerCase();
         final wilayah = (e.wilayahNama ?? '').toLowerCase();
-        final deskripsi = (e.deskripsi ?? '').toLowerCase();
+        final deskripsi = (e.deskripsi).toLowerCase();
         final status = e.status.statusLabel.toLowerCase();
-        final catatanAdmin = (e.catatanAdmin ?? '').toLowerCase();
+        final catatanAdmin = (e.catatanAdmin).toLowerCase();
 
         return nomorTiketRd.contains(query) ||
             nomorTiketJk.contains(query) ||
