@@ -18,6 +18,7 @@ import 'package:roadis/core/laporan/models/laporan_model.dart';
 import 'package:roadis/core/laporan/models/wilayah_model.dart';
 import 'package:roadis/modules/camera/controllers/report_form_controller.dart';
 import 'package:roadis/utils/app_colors.dart';
+import 'package:roadis/utils/widgets/batik_patern.dart';
 import 'package:roadis/utils/widgets/show_snackbar.dart';
 
 import '../presentation/report_succes_screen.dart';
@@ -663,59 +664,6 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
       out.add(rows[i]);
     }
     return out;
-  }
-
-  Widget _buildIntro() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 19, 14, 19),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFE4F4FD), Color(0xFFD3ECFA)],
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 6,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Bantu perbaiki\nkondisi jalan.',
-                  style: _text(
-                    19,
-                    weight: FontWeight.w800,
-                    color: _dark,
-                  ).copyWith(height: 1.3),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  'Sampaikan temuan kerusakan agar dapat segera ditindaklanjuti.',
-                  style: _text(11, color: const Color(0xFF58758A), height: 1.5),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            width: 76,
-            height: 76,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.65),
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: const Icon(
-              Icons.add_road_rounded,
-              size: 42,
-              color: Color(0xFF168BCE),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _buildDetectionOption({
@@ -1528,85 +1476,178 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _background,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        titleSpacing: 0,
-        leading: IconButton(
-          onPressed: () => Get.back(),
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            size: 19,
-            color: _dark,
+  Widget _buildCurvedHeader(double topInset) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppColors.primaryColor, AppColors.midnightBlue],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryColor.withOpacity(0.24),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
           ),
-        ),
-        title: Text(
-          'Detail laporan',
-          style: _text(17, weight: FontWeight.w800),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 7,
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: BatikPattern(
+                color: Colors.white,
+                opacity: 0.12,
+                scale: 2.4,
+                fadeOut: true,
+              ),
+            ),
+            Positioned(
+              top: -8,
+              right: -15,
+              width: 250,
+              height: 230,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: 0.28,
+                  child: Image.asset(
+                    'assets/images/burung_batik.png',
+                    fit: BoxFit.contain,
+                    alignment: Alignment.topRight,
+                  ),
                 ),
-                decoration: BoxDecoration(
-                  color: _softBlue,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.circle, color: _primary, size: 8),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Draft',
-                      style: _text(
-                        10,
-                        weight: FontWeight.w800,
-                        color: _primary,
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 20),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => Get.back(),
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.20),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.white.withOpacity(0.30),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        color: Colors.white,
+                        size: 16,
                       ),
                     ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Form Detail Laporan',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                        Text(
+                          'Lengkapi informasi kerusakan jalan',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.white.withOpacity(0.86),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.20),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: Colors.white.withOpacity(0.30),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Draft',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final topInset = MediaQuery.of(context).padding.top;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF5F7FB),
+        bottomNavigationBar: _buildSubmitBar(),
+        body: Column(
+          children: [
+            _buildCurvedHeader(topInset),
+            Expanded(
+              child: Form(
+                key: _formKey,
+                child: ListView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(16, 17, 16, 26),
+                  children: [
+                    _buildDetectionSelector(),
+                    const SizedBox(height: 17),
+                    _buildPhoto(),
+                    const SizedBox(height: 14),
+                    _buildDetectionCard(),
+                    const SizedBox(height: 17),
+                    _buildFormCard(),
+                    const SizedBox(height: 17),
+                    _buildMapCard(),
+                    const SizedBox(height: 17),
+                    _buildRoadCard(),
                   ],
                 ),
               ),
             ),
-          ),
-        ],
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: _line),
-        ),
-      ),
-      bottomNavigationBar: _buildSubmitBar(),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 17, 16, 26),
-          children: [
-            _buildIntro(),
-            const SizedBox(height: 17),
-            _buildDetectionSelector(),
-            const SizedBox(height: 17),
-            _buildPhoto(),
-            const SizedBox(height: 14),
-            _buildDetectionCard(),
-            const SizedBox(height: 17),
-            _buildFormCard(),
-            const SizedBox(height: 17),
-            _buildMapCard(),
-            const SizedBox(height: 17),
-            _buildRoadCard(),
           ],
         ),
       ),
