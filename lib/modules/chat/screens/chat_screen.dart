@@ -1,11 +1,17 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:dash_chat_2/dash_chat_2.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
 import 'package:roadis/utils/app_colors.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
+
 import '../controllers/chat_controller.dart';
 import '../models/chat_message_model.dart';
+import '../services/chat_service.dart';
+import '../widgets/private_chat_image.dart';
 
 class ChatScreen extends StatefulWidget {
   final int laporanId;
@@ -28,6 +34,9 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   late final String _tag;
   late final ChatController _controller;
+  final _draft = TextEditingController();
+  Uint8List? _imageDraft;
+  bool _pickingImage = false;
 
   // Identitas ini hanya untuk membedakan bubble di tampilan.
   // Identitas akun sebenarnya tetap divalidasi oleh backend.
@@ -47,6 +56,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    _draft.dispose();
     if (Get.isRegistered<ChatController>(tag: _tag)) {
       Get.delete<ChatController>(tag: _tag);
     }
@@ -123,19 +133,24 @@ class _ChatScreenState extends State<ChatScreen> {
     final result = <ChatMessage>[];
 
     for (final item in data) {
-      // Pesan dari warga.
-      result.add(
-        ChatMessage(
-          user: _warga,
-          createdAt: _parseDate(item.waktuKirim),
-          text: item.pesan,
-        ),
-      );
+      if (!item.isAdminEvent) {
+        result.add(
+          ChatMessage(
+            user: _warga,
+            createdAt: item.sentAt ?? _parseDate(item.waktuKirim),
+            text: item.pesan,
+            customProperties: item.hasCitizenAttachment
+                ? {'imageChatId': item.id}
+                : null,
+          ),
+        );
+      }
 
       // Balasan admin ditampilkan sebagai pesan terpisah.
       final balasanText = item.balasan?.trim();
       final lampiranUrl = item.lampiranBalasanUrl?.trim();
-      final hasBalasan = (balasanText != null && balasanText.isNotEmpty) ||
+      final hasBalasan =
+          (balasanText != null && balasanText.isNotEmpty) ||
           (lampiranUrl != null && lampiranUrl.isNotEmpty);
 
       if (hasBalasan) {
@@ -144,7 +159,7 @@ class _ChatScreenState extends State<ChatScreen> {
           medias.add(
             ChatMedia(
               url: lampiranUrl,
-              fileName: 'Lampiran Admin',
+              fileName: item.lampiranBalasanNama ?? 'Lampiran Admin',
               type: MediaType.image,
             ),
           );
@@ -153,10 +168,13 @@ class _ChatScreenState extends State<ChatScreen> {
         result.add(
           ChatMessage(
             user: ChatUser(
-              id: 'admin',
-              firstName: item.namaAdmin ?? 'Admin ROADIS',
+              id: 'admin-${item.adminId ?? 0}',
+              firstName: (item.namaAdmin?.isNotEmpty ?? false)
+                  ? item.namaAdmin!
+                  : 'Admin ROADIS',
             ),
-            createdAt: _parseDate(item.waktuBalas ?? item.waktuKirim),
+            createdAt:
+                item.sentAt ?? _parseDate(item.waktuBalas ?? item.waktuKirim),
             text: balasanText ?? '',
             medias: medias.isNotEmpty ? medias : null,
           ),
@@ -166,17 +184,50 @@ class _ChatScreenState extends State<ChatScreen> {
 
     // DashChat menampilkan pesan terbaru di bagian atas
     // daftar internalnya; urutkan dari terbaru ke terlama.
-    result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-
-    return result;
+    final ordered = result.indexed.toList()
+      ..sort((a, b) {
+        final timeOrder = b.$2.createdAt.compareTo(a.$2.createdAt);
+        return timeOrder == 0 ? b.$1.compareTo(a.$1) : timeOrder;
+      });
+    return ordered.map((item) => item.$2).toList();
   }
 
-  Future<void> _kirimPesan(ChatMessage message) async {
-    final teks = message.text.trim();
+  Future<void> _pickAttachment() async {
+    if (_pickingImage || _controller.isSending.value) return;
+    _pickingImage = true;
+    try {
+      final selection = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+      );
+      if (selection == null || !mounted) return;
+      final length = await selection.length();
+      if (length == 0 || length > ChatService.maxImageBytes) {
+        if (mounted) _attachmentError('Ukuran gambar maksimal 5 MB.');
+        return;
+      }
+      final bytes = await selection.readAsBytes();
+      if (mounted) setState(() => _imageDraft = bytes);
+    } catch (_) {
+      if (mounted) _attachmentError('Gambar tidak dapat dibuka.');
+    } finally {
+      _pickingImage = false;
+    }
+  }
 
-    if (teks.isEmpty) return;
+  void _attachmentError(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
 
-    await _controller.kirimPesan(teks);
+  Future<void> _kirimPesan() async {
+    final success = await _controller.kirimPesan(
+      _draft.text,
+      image: _imageDraft,
+    );
+    if (success && mounted) {
+      _draft.clear();
+      setState(() => _imageDraft = null);
+    }
   }
 
   @override
@@ -226,10 +277,11 @@ class _ChatScreenState extends State<ChatScreen> {
                 );
               }
 
+              final sending = _controller.isSending.value;
               return DashChat(
                 currentUser: _warga,
                 messages: _convertMessages(_controller.messages.toList()),
-                onSend: _kirimPesan,
+                onSend: (_) => _kirimPesan(),
 
                 messageOptions: MessageOptions(
                   currentUserContainerColor: const Color(0xFF0284C7),
@@ -238,10 +290,22 @@ class _ChatScreenState extends State<ChatScreen> {
                   textColor: const Color(0xFF1E293B),
                   showTime: true,
                   timeFontSize: 10,
-                  messagePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  messagePadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   borderRadius: 18,
                   showOtherUsersAvatar: true,
                   showCurrentUserAvatar: false,
+                  top: (message, _, _) {
+                    final chatId = message.customProperties?['imageChatId'];
+                    if (chatId is! int) return const SizedBox.shrink();
+                    return PrivateChatImage(
+                      key: ValueKey(chatId),
+                      load: () => _controller.getCitizenAttachment(chatId),
+                      sentAt: message.text.isEmpty ? message.createdAt : null,
+                    );
+                  },
                   avatarBuilder: (user, onPressAvatar, onLongPressAvatar) {
                     return Container(
                       margin: const EdgeInsets.only(right: 8),
@@ -263,6 +327,54 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
 
                 inputOptions: InputOptions(
+                  textController: _draft,
+                  inputDisabled: sending,
+                  alwaysShowSend: _imageDraft != null || sending,
+                  leading: [
+                    IconButton(
+                      tooltip: _imageDraft == null
+                          ? 'Tambah foto'
+                          : 'Ganti foto',
+                      onPressed: sending ? null : _pickAttachment,
+                      icon: const Icon(Icons.attach_file_rounded),
+                    ),
+                    if (_imageDraft case final image?)
+                      Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.memory(
+                              image,
+                              width: 44,
+                              height: 44,
+                              fit: BoxFit.cover,
+                              cacheWidth: 96,
+                              errorBuilder: (_, _, _) => const SizedBox(
+                                width: 44,
+                                height: 44,
+                                child: Icon(Icons.broken_image_outlined),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            right: 0,
+                            top: 0,
+                            child: IconButton.filled(
+                              tooltip: 'Hapus foto',
+                              onPressed: sending
+                                  ? null
+                                  : () => setState(() => _imageDraft = null),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 24,
+                                height: 24,
+                              ),
+                              icon: const Icon(Icons.close, size: 14),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
                   inputDecoration: InputDecoration(
                     hintText: 'Tulis pesan Anda untuk admin...',
                     hintStyle: GoogleFonts.plusJakartaSans(
@@ -277,14 +389,20 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(26),
-                      borderSide: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
+                      borderSide: const BorderSide(
+                        color: Color(0xFFE2E8F0),
+                        width: 1,
+                      ),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(26),
-                      borderSide: const BorderSide(color: Color(0xFF0284C7), width: 1.5),
+                      borderSide: const BorderSide(
+                        color: Color(0xFF0284C7),
+                        width: 1.5,
+                      ),
                     ),
                   ),
-                  sendButtonBuilder: (send) {
+                  sendButtonBuilder: (_) {
                     return Padding(
                       padding: const EdgeInsets.only(
                         left: 8,
@@ -293,7 +411,8 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                       child:
                           IconButton(
-                                onPressed: send,
+                                tooltip: sending ? 'Mengirim' : 'Kirim pesan',
+                                onPressed: sending ? null : _kirimPesan,
                                 style: IconButton.styleFrom(
                                   backgroundColor: const Color(0xFF0284C7),
                                   foregroundColor: Colors.white,
@@ -301,7 +420,14 @@ class _ChatScreenState extends State<ChatScreen> {
                                   elevation: 2,
                                   shadowColor: const Color(0x400284C7),
                                 ),
-                                icon: const Icon(Icons.send_rounded, size: 20),
+                                icon: sending
+                                    ? const SizedBox.square(
+                                        dimension: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(Icons.send_rounded, size: 20),
                               )
                               .animate()
                               .fadeIn(duration: 250.ms)
@@ -340,23 +466,33 @@ class _ChatScreenState extends State<ChatScreen> {
     if (namaAdminDariPesan != null) {
       adminTitle = namaAdminDariPesan;
       if (jj == 'desa' || kw.contains('pemdes') || kw.contains('desa')) {
-        adminSubtitle = wilayah.isNotEmpty ? 'Pemerintah Desa $wilayah' : 'Admin Pemdes';
-      } else if (jj == 'kabupaten' || kw.contains('kabupaten') || kw.contains('pu')) {
+        adminSubtitle = wilayah.isNotEmpty
+            ? 'Pemerintah Desa $wilayah'
+            : 'Admin Pemdes';
+      } else if (jj == 'kabupaten' ||
+          kw.contains('kabupaten') ||
+          kw.contains('pu')) {
         adminSubtitle = 'Dinas PUPR Kab. Indramayu';
       } else {
         adminSubtitle = 'Admin Pengelola Laporan';
       }
     } else {
       if (jj == 'desa' || kw.contains('pemdes') || kw.contains('desa')) {
-        adminTitle = wilayah.isNotEmpty ? 'Admin Desa $wilayah' : 'Admin Pemdes';
+        adminTitle = wilayah.isNotEmpty
+            ? 'Admin Desa $wilayah'
+            : 'Admin Pemdes';
         adminSubtitle = 'Pemerintah Desa • #JK-${widget.laporanId}';
-      } else if (jj == 'kabupaten' || kw.contains('kabupaten') || kw.contains('pu')) {
+      } else if (jj == 'kabupaten' ||
+          kw.contains('kabupaten') ||
+          kw.contains('pu')) {
         adminTitle = 'Admin Dinas PU Kab. Indramayu';
         adminSubtitle = 'DPUPR Indramayu • #JK-${widget.laporanId}';
       } else if (jj == 'provinsi' || kw.contains('provinsi')) {
         adminTitle = 'Admin Dinas PU / Provinsi';
         adminSubtitle = 'Koordinasi Wilayah • #JK-${widget.laporanId}';
-      } else if (jj == 'nasional' || kw.contains('nasional') || kw.contains('pusat')) {
+      } else if (jj == 'nasional' ||
+          kw.contains('nasional') ||
+          kw.contains('pusat')) {
         adminTitle = 'Admin Dinas PU / Nasional';
         adminSubtitle = 'Pusat & Kabupaten • #JK-${widget.laporanId}';
       }
@@ -397,7 +533,11 @@ class _ChatScreenState extends State<ChatScreen> {
                   shape: const CircleBorder(),
                   padding: const EdgeInsets.all(8),
                 ),
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
+                icon: const Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
               ),
               const SizedBox(width: 8),
               Stack(
@@ -408,7 +548,10 @@ class _ChatScreenState extends State<ChatScreen> {
                     decoration: BoxDecoration(
                       color: Colors.white.withOpacity(0.2),
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white.withOpacity(0.35), width: 1.5),
+                      border: Border.all(
+                        color: Colors.white.withOpacity(0.35),
+                        width: 1.5,
+                      ),
                     ),
                     child: const Icon(
                       Icons.support_agent_rounded,
@@ -474,7 +617,11 @@ class _ChatScreenState extends State<ChatScreen> {
                   shape: const CircleBorder(),
                   padding: const EdgeInsets.all(8),
                 ),
-                icon: const Icon(Icons.refresh_rounded, color: Colors.white, size: 20),
+                icon: const Icon(
+                  Icons.refresh_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
               ),
             ],
           ),

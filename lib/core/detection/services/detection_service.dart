@@ -1,22 +1,43 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+
 import 'package:image/image.dart' as img;
 import 'package:tflite_flutter/tflite_flutter.dart';
+
 import '../models/detection_result.dart';
 
 class DetectionService {
+  static const String modelName = 'yolo11s';
   static const int inputSize = 800; // ini sesuai sama di trainignya
   static const double confThreshold = 0.45; // batas minimal yakin AI
   static const double iouThreshold = 0.45;
-  static const double minBoxRatio =  0.002; // kotak < 1% gambar dibuang
+  static const double minBoxRatio = 0.002; // kotak < 1% gambar dibuang
 
   Interpreter? _interpreter;
+  Future<void>? _modelLoading;
+  bool _disposed = false;
 
-  Future<void> loadModel() async {
-    if (_interpreter != null) return;
-    _interpreter = await Interpreter.fromAsset('assets/models/best.tflite');
-    print('Input shape: ${_interpreter!.getInputTensor(0).shape}');
-    print('Output shape: ${_interpreter!.getOutputTensor(0).shape}');
+  bool get isModelLoaded => _interpreter != null;
+
+  Future<void> loadModel() {
+    if (_disposed) {
+      return Future<void>.error(StateError('Model lokal ditutup.'));
+    }
+    if (isModelLoaded) return Future<void>.value();
+    return _modelLoading ??= _loadInterpreter().whenComplete(() {
+      _modelLoading = null;
+    });
+  }
+
+  Future<void> _loadInterpreter() async {
+    final interpreter = await Interpreter.fromAsset(
+      'assets/models/best.tflite',
+    );
+    if (_disposed) {
+      interpreter.close();
+      throw StateError('Model lokal ditutup.');
+    }
+    _interpreter = interpreter;
   }
 
   Future<List<DetectionResult>> detect(Uint8List imageBytes) async {
@@ -36,7 +57,9 @@ class DetectionService {
         'Foto terlalu gelap. Gunakan aplikasi di siang hari atau tempat dengan cahaya cukup.',
       );
     }
-    if (!_looksLikeRoad(original)) return []; // bukan jalan, skip
+    if (!_looksLikeRoad(original)) {
+      throw const FormatException('Foto tidak memenuhi pemeriksaan awal YOLO.');
+    }
 
     // ini itu buat jaga aspek rasio, tambah padding abu"
     final scale = math.min(
@@ -161,28 +184,12 @@ class DetectionService {
           y1: y1,
           x2: x2,
           y2: y2,
-          severity: _estimateSeverity(className, areaRatio),
+          aiModel: modelName,
         ),
       );
     }
 
     return _nonMaxSuppression(candidates);
-  }
-
-  /// Estimasi tingkat keparahan berdasarkan jenis kerusakan & rasio luas bounding box.
-  String _estimateSeverity(String className, double areaRatio) {
-    if (className == 'pothole' || className == 'rutting') {
-      if (areaRatio >= 0.28) return 'berat';
-      if (areaRatio >= 0.10) return 'sedang';
-      return 'ringan';
-    }
-    if (className == 'alligator cracking' || className == 'edge cracking') {
-      if (areaRatio >= 0.35) return 'berat';
-      if (areaRatio >= 0.14) return 'sedang';
-      return 'ringan';
-    }
-    if (areaRatio >= 0.30) return 'sedang';
-    return 'ringan';
   }
 
   // rata" kecerahan di bawah 60 dianggap gelap
@@ -310,6 +317,7 @@ class DetectionService {
   }
 
   void dispose() {
+    _disposed = true;
     _interpreter?.close();
     _interpreter = null;
   }

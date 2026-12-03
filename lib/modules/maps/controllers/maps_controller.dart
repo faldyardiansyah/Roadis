@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:roadis/core/laporan/models/laporan_model.dart';
+import 'package:roadis/core/laporan/models/map_marker_model.dart';
 import 'package:roadis/core/laporan/services/laporan_service.dart';
 
 class MapsController extends GetxController {
@@ -8,10 +9,10 @@ class MapsController extends GetxController {
   final isLoading = true.obs;
   final errorMessage = RxnString();
 
-  final semuaLaporan = <LaporanModel>[].obs;
+  final semuaLaporan = <MapMarkerModel>[].obs;
   final selectedFilter = 'Semua'.obs;
   final selectedKewenangan = 'Semua'.obs;
-  final selectedLaporan = Rxn<LaporanModel>();
+  final selectedLaporan = Rxn<MapMarkerModel>();
 
   // menyimpan teks yang diketik di kotak pencarian
   final searchQuery = ''.obs;
@@ -19,8 +20,8 @@ class MapsController extends GetxController {
   static const filterOptions = ['Semua', 'Diproses', 'Selesai'];
   static const kewenanganOptions = ['Semua', 'Desa', 'Kabupaten'];
 
-  // sekarang menyaring berdasarkan status (menolak status menunggu & ditolak dari peta publik) DAN teks pencarian
-  List<LaporanModel> get filteredLaporan {
+  // Filter tampilan marker yang sudah dipublikasikan Backend.
+  List<MapMarkerModel> get filteredLaporan {
     var result = semuaLaporan.toList();
     if (selectedFilter.value != 'Semua') {
       result = result
@@ -30,23 +31,13 @@ class MapsController extends GetxController {
 
     if (selectedKewenangan.value != 'Semua') {
       final target = selectedKewenangan.value.toLowerCase();
-      result = result.where((e) {
-        final jj = (e.jenisJalan ?? '').toLowerCase();
-        final kw = (e.kewenanganJalan ?? '').toLowerCase();
-        if (target == 'desa') {
-          return jj == 'desa' || kw.contains('desa') || kw.contains('pemdes');
-        } else if (target == 'kabupaten') {
-          return jj == 'kabupaten' || kw.contains('kabupaten') || kw.contains('pu');
-        }
-        return true;
-      }).toList();
+      result = result.where((e) => e.jenisJalan == target).toList();
     }
 
     final query = searchQuery.value.trim().toLowerCase();
     if (query.isNotEmpty) {
       result = result.where((e) {
-        return e.judul.toLowerCase().contains(query) ||
-            e.tipeKerusakan.toLowerCase().contains(query) ||
+        return e.tipeKerusakan.toLowerCase().contains(query) ||
             (e.wilayahNama ?? '').toLowerCase().contains(query);
       }).toList();
     }
@@ -70,11 +61,7 @@ class MapsController extends GetxController {
     errorMessage.value = null;
     try {
       final data = await _service.getPeta();
-      // Hanya tampilkan laporan yang valid (sembunyikan status menunggu dan ditolak dari peta publik)
-      semuaLaporan.value = data.where((e) {
-        final st = e.status.toLowerCase().trim();
-        return st != 'menunggu' && st != 'ditolak';
-      }).toList();
+      semuaLaporan.value = data;
       if (semuaLaporan.isNotEmpty) {
         selectedLaporan.value = semuaLaporan.first;
       } else {
@@ -95,7 +82,7 @@ class MapsController extends GetxController {
     selectedKewenangan.value = kewenangan;
   }
 
-  void selectLaporan(LaporanModel laporan) {
+  void selectLaporan(MapMarkerModel laporan) {
     selectedLaporan.value = laporan;
   }
 

@@ -130,69 +130,26 @@ class OnboardingScreen extends StatelessWidget {
 
                   const Spacer(),
 
-                  // Logo Card Berdesain Glassmorphism Mewah
-                  Container(
-                    width: 78,
-                    height: 78,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [AppColors.whiteColor, AppColors.lightIceBlue],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.shadowNavy.withOpacity(0.4),
-                          blurRadius: 28,
-                          offset: const Offset(0, 12),
-                        ),
-                        BoxShadow(
-                          color: AppColors.skyBlue.withOpacity(0.3),
-                          blurRadius: 16,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                  // Logo ROADIS transparan tanpa background
+                  Transform.translate(
+                    offset: const Offset(-10, 0),
+                    child: Image.asset(
+                      'assets/images/Logo-ROADIS.png',
+                      height: 112,
+                      fit: BoxFit.contain,
+                      semanticLabel: 'ROADIS',
                     ),
-                    child: Image.asset('assets/images/logo.png')
                   )
                       .animate()
                       .fadeIn(duration: 600.ms)
-                      .scale(begin: const Offset(0.7, 0.7), curve: Curves.easeOutBack)
+                      .scale(
+                        begin: const Offset(0.92, 0.92),
+                        alignment: Alignment.centerLeft,
+                        curve: Curves.easeOutCubic,
+                      )
                       .shimmer(delay: 700.ms, duration: 1200.ms),
 
-                  const SizedBox(height: 20),
-
-                  // Brand Title & Tagline
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(
-                        'ROADIS',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 34,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.5,
-                          color: AppColors.whiteColor,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: AppColors.skyBlue,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ],
-                  )
-                      .animate()
-                      .fadeIn(delay: 200.ms, duration: 500.ms)
-                      .slideX(begin: -0.1, curve: Curves.easeOutCubic),
-
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 8),
 
                   // Headline Besar & Kuat
                   Text(

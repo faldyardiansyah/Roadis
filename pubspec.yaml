@@ -42,7 +42,6 @@ dependencies:
   flutter_map: ^8.3.2
   awesome_snackbar_content: ^0.1.1
   http: ^1.6.0
-  flutter_dotenv: ^5.2.1
   get_storage: ^2.1.1
   geolocator: ^14.0.3
   camera: ^0.12.1
@@ -83,7 +82,6 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
-    - .env
     - assets/images/
     - assets/lotties/
     - assets/models/

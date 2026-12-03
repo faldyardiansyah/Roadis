@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:roadis/core/api_config.dart';
@@ -10,14 +11,18 @@ import '../models/chat_message_model.dart';
 
 class ChatException implements Exception {
   final String message;
+  final int? statusCode;
 
-  ChatException(this.message);
+  ChatException(this.message, {this.statusCode});
 
   @override
   String toString() => message;
 }
 
 class ChatService {
+  static const int maxImageBytes = 5 * 1024 * 1024;
+  static const _imageTypes = {'image/jpeg', 'image/png', 'image/webp'};
+
   Map<String, String> _headers() {
     final token = SessionStorage.getToken();
 
@@ -84,7 +89,8 @@ class ChatService {
   }
 
   List<ChatMessageModel> _parseMessages(Map<String, dynamic> body) {
-    final data = body['data'];
+    final timeline = body['messages'];
+    final data = timeline ?? body['data'];
 
     if (data == null) return [];
 
@@ -94,8 +100,13 @@ class ChatService {
 
     return data
         .map(
-          (item) =>
-              ChatMessageModel.fromJson(Map<String, dynamic>.from(item as Map)),
+          (item) => timeline != null
+              ? ChatMessageModel.fromTimeline(
+                  Map<String, dynamic>.from(item as Map),
+                )
+              : ChatMessageModel.fromJson(
+                  Map<String, dynamic>.from(item as Map),
+                ),
         )
         .toList();
   }
@@ -111,12 +122,99 @@ class ChatService {
   Future<void> kirimPesanWarga({
     required int laporanId,
     required String pesan,
+    Uint8List? image,
   }) async {
-    await _request(
-      'POST',
-      '/warga/laporan/$laporanId/chat',
-      data: {'pesan': pesan},
-    );
+    final path = '/warga/laporan/$laporanId/chat';
+    if (image != null) {
+      if (image.isEmpty || image.length > maxImageBytes) {
+        throw ChatException('Ukuran gambar maksimal 5 MB');
+      }
+      final request =
+          http.MultipartRequest('POST', Uri.parse('${ApiConfig.baseUrl}$path'))
+            ..headers.addAll(_headers()..remove('Content-Type'))
+            ..fields['pesan'] = pesan
+            ..files.add(
+              http.MultipartFile.fromBytes(
+                'lampiran',
+                image,
+                filename: 'gambar',
+              ),
+            );
+      final response = await _privateRequest(request, maxBytes: 64 * 1024);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ChatException(switch (response.statusCode) {
+          401 => 'Sesi berakhir. Silakan masuk kembali.',
+          403 => 'Anda tidak memiliki akses ke chat ini.',
+          413 => 'Ukuran gambar maksimal 5 MB.',
+          415 => 'Gunakan gambar JPEG, PNG, atau WebP.',
+          _ => 'Gagal mengirim gambar chat. Coba lagi.',
+        });
+      }
+      return;
+    }
+    await _request('POST', path, data: {'pesan': pesan});
+  }
+
+  Future<Uint8List> getCitizenAttachment(int chatId) async {
+    if (chatId <= 0) throw ChatException('Lampiran tidak valid');
+    final request =
+        http.Request(
+            'GET',
+            Uri.parse('${ApiConfig.baseUrl}/chat/attachments/$chatId'),
+          )
+          ..headers.addAll(_headers()..remove('Content-Type'))
+          ..headers['Accept'] = _imageTypes.join(', ');
+    final response = await _privateRequest(request, maxBytes: maxImageBytes);
+    if (response.statusCode != 200) {
+      final message = switch (response.statusCode) {
+        401 => 'Sesi berakhir. Silakan masuk kembali.',
+        403 => 'Anda tidak memiliki akses ke gambar ini.',
+        404 => 'Lampiran chat tidak ditemukan.',
+        504 => 'Waktu mengambil gambar habis.',
+        _ => 'Gambar chat tidak dapat dimuat.',
+      };
+      throw ChatException(message, statusCode: response.statusCode);
+    }
+    if (!_imageTypes.contains(response.headers['content-type']) ||
+        response.bodyBytes.isEmpty) {
+      throw ChatException('Gambar chat tidak dapat dimuat');
+    }
+    return response.bodyBytes;
+  }
+
+  Future<http.Response> _privateRequest(
+    http.BaseRequest request, {
+    required int maxBytes,
+  }) async {
+    final client = http.Client();
+    request.followRedirects = false;
+    try {
+      return await client
+          .send(request)
+          .then((response) async {
+            final content = BytesBuilder(copy: false);
+            await for (final chunk in response.stream) {
+              if (content.length + chunk.length > maxBytes) {
+                throw ChatException('Ukuran respons lampiran melebihi batas');
+              }
+              content.add(chunk);
+            }
+            return http.Response.bytes(
+              content.takeBytes(),
+              response.statusCode,
+              headers: response.headers,
+            );
+          })
+          .timeout(const Duration(seconds: 25));
+    } on SocketException {
+      throw ChatException('Tidak bisa terhubung ke server');
+    } on http.ClientException {
+      throw ChatException('Tidak bisa terhubung ke server');
+    } on TimeoutException {
+      throw ChatException('Koneksi timeout, coba lagi');
+    } finally {
+      client.close();
+    }
   }
 
   // Admin: melihat chat pada laporan tertentu.

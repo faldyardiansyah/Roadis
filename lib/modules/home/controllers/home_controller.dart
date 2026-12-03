@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 
 import '../../../core/laporan/models/laporan_model.dart';
+import '../../../core/laporan/models/map_marker_model.dart';
 import '../../../core/laporan/services/laporan_service.dart';
 
 
@@ -13,7 +14,7 @@ class HomeController extends GetxController{
   final errorMap = RxnString();
 
   final riwayat = <LaporanModel>[].obs;
-  final petaLaporan = <LaporanModel>[].obs;
+  final petaLaporan = <MapMarkerModel>[].obs;
 
   int get totalLaporan => riwayat.length;
   int get totalDiproses =>

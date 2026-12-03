@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
-import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -11,9 +10,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:photo_view/photo_view.dart';
 
-import 'package:roadis/core/detection/models/detection_result.dart';
-import 'package:roadis/core/detection/services/detection_service.dart';
-import 'package:roadis/core/detection/services/groq_service.dart';
+import 'package:roadis/core/detection/models/report_photo_analysis.dart';
+import 'package:roadis/core/detection/services/report_photo_analyzer.dart';
 import 'package:roadis/core/laporan/models/laporan_model.dart';
 import 'package:roadis/core/laporan/models/wilayah_model.dart';
 import 'package:roadis/modules/camera/controllers/report_form_controller.dart';
@@ -25,21 +23,19 @@ import '../presentation/report_succes_screen.dart';
 enum _Authority { pusat, provinsi, kabupaten, desa, unknown }
 
 class ReportFormScreen extends StatefulWidget {
-  final XFile image;
-  final XFile? rawImage;
-  final Position position;
-  final DetectionResult? detection;
+  final ReportPhotoAnalysis photoAnalysis;
+  final ReportPhotoAnalyzer analyzer;
+  final Position? position;
+  final bool locationPermissionDeniedForever;
   final List<WilayahModel> wilayahList;
-  final bool isUsingGroq;
 
   const ReportFormScreen({
     super.key,
-    required this.image,
-    this.rawImage,
+    required this.photoAnalysis,
+    required this.analyzer,
     required this.position,
-    this.detection,
     required this.wilayahList,
-    this.isUsingGroq = false,
+    this.locationPermissionDeniedForever = false,
   });
 
   @override
@@ -47,18 +43,13 @@ class ReportFormScreen extends StatefulWidget {
 }
 
 class _ReportFormScreenState extends State<ReportFormScreen> {
+  static const _indramayuMapCenter = LatLng(-6.4731, 108.3039);
   final _formKey = GlobalKey<FormState>();
 
   late final ReportFormController _controller;
   late final String _controllerTag;
-  late final DetectionService _detectionService;
-
-  DetectionResult? _currentDetection;
-  late XFile _currentImage;
-
-  bool _isUsingGroq = false;
-  bool _isSwitchingDetection = false;
-  bool? _switchingToGroq;
+  ReportAiEngine? _engineInProgress;
+  bool get _isSwitchingDetection => _engineInProgress != null;
 
   static const Color _primary = AppColors.primaryColor;
   static const Color _dark = AppColors.darkTextColor;
@@ -105,183 +96,38 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
   void initState() {
     super.initState();
 
-    _currentDetection = widget.detection;
-    _currentImage = widget.image;
-    _isUsingGroq = widget.isUsingGroq;
-
-    _detectionService = DetectionService();
-
     _controllerTag = 'report_form_${DateTime.now().microsecondsSinceEpoch}';
     _controller = Get.put(ReportFormController(), tag: _controllerTag);
 
     _controller.initialize(
-      image: widget.image,
+      photoAnalysis: widget.photoAnalysis,
       position: widget.position,
-      detection: widget.detection,
       wilayahList: widget.wilayahList,
-      isUsingGroq: widget.isUsingGroq,
     );
   }
 
   @override
   void dispose() {
-    _detectionService.dispose();
     Get.delete<ReportFormController>(tag: _controllerTag);
     super.dispose();
   }
 
-  Future<void> _switchDetectionToGroq() async {
-    if (_isSwitchingDetection || _isUsingGroq) return;
+  Future<void> _selectEngine(ReportAiEngine requested) async {
+    if (_isSwitchingDetection || _controller.isSubmitting.value) return;
+    final current = _controller.photoAnalysis;
+    if (current.requestedEngine == requested && !current.fallbackUsed) return;
 
-    setState(() {
-      _isSwitchingDetection = true;
-      _switchingToGroq = true;
-    });
-
+    setState(() => _engineInProgress = requested);
     try {
-      final source = widget.rawImage ?? widget.image;
-      final bytes = await source.readAsBytes();
-
-      if (!mounted) return;
-
-      showAwesomeSnackbar(
-        title: 'Sedang menganalisis foto',
-        message: 'Mohon tunggu sebentar, Groq AI sedang memeriksa foto kamu.',
-        contentType: ContentType.help,
+      final analysis = await widget.analyzer.analyze(
+        requested,
+        onAttempt: (engine) {
+          if (mounted) setState(() => _engineInProgress = engine);
+        },
       );
-
-      final result = await GroqService.detectRoadDamage(bytes);
-
-      if (!mounted) return;
-
-      setState(() {
-        _currentImage = source;
-        _currentDetection = result;
-        _isUsingGroq = true;
-      });
-
-      _controller.updateImage(source);
-      _controller.updateDetection(result);
-      _controller.isUsingGroq.value = true;
-
-      if (result != null) {
-        showAwesomeSnackbar(
-          title: 'Analisis berhasil',
-          message:
-              'Foto berhasil dianalisis. Terindikasi ${result.displayName} dengan tingkat keyakinan ${(result.confidence * 100).toStringAsFixed(1)}%.',
-          contentType: ContentType.success,
-        );
-      } else {
-        showAwesomeSnackbar(
-          title: 'Analisis selesai',
-          message: 'Belum terlihat kerusakan yang dapat dikenali. Kamu tetap bisa memilih jenis kerusakan secara manual.',
-          contentType: ContentType.help,
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-
-      showAwesomeSnackbar(
-        title: 'Analisis belum berhasil',
-        message: 'Groq AI belum dapat memeriksa foto. Periksa koneksi internet lalu coba lagi.',
-        contentType: ContentType.failure,
-      );
+      if (mounted) _controller.setPhotoAnalysis(analysis);
     } finally {
-      if (mounted) {
-        setState(() {
-          _isSwitchingDetection = false;
-          _switchingToGroq = null;
-        });
-      }
-    }
-  }
-
-  Future<void> _selectYolo() async {
-    if (_isSwitchingDetection || !_isUsingGroq) return;
-
-    setState(() {
-      _isSwitchingDetection = true;
-      _switchingToGroq = false;
-    });
-
-    try {
-      final source = widget.rawImage ?? widget.image;
-      final bytes = await source.readAsBytes();
-
-      if (!mounted) return;
-
-      showAwesomeSnackbar(
-        title: 'Sedang menganalisis foto',
-        message: 'Mohon tunggu sebentar, YOLO sedang memeriksa foto kamu.',
-        contentType: ContentType.help,
-      );
-
-      await _detectionService.loadModel();
-
-      final detections = await _detectionService.detect(bytes);
-
-      if (!mounted) return;
-
-      DetectionResult? result;
-      XFile displayImage = source;
-
-      if (detections.isNotEmpty) {
-        result = detections.first;
-
-        final annotatedBytes = _detectionService.drawDetections(
-          bytes,
-          detections,
-        );
-
-        final annotatedPath =
-            '${source.path}_yolo_${DateTime.now().microsecondsSinceEpoch}.jpg';
-
-        await File(annotatedPath).writeAsBytes(annotatedBytes);
-
-        displayImage = XFile(annotatedPath);
-      }
-
-      if (!mounted) return;
-
-      setState(() {
-        _currentImage = displayImage;
-        _currentDetection = result;
-        _isUsingGroq = false;
-      });
-
-      _controller.updateImage(displayImage);
-      _controller.updateDetection(result);
-      _controller.isUsingGroq.value = false;
-
-      if (result != null) {
-        showAwesomeSnackbar(
-          title: 'Deteksi berhasil',
-          message:
-              'YOLO berhasil menemukan ${result.displayName}. Kotak penanda sudah ditampilkan pada foto.',
-          contentType: ContentType.success,
-        );
-      } else {
-        showAwesomeSnackbar(
-          title: 'Pemeriksaan selesai',
-          message: 'YOLO belum menemukan kerusakan pada foto. Kamu bisa memilih jenis kerusakan secara manual.',
-          contentType: ContentType.help,
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-
-      showAwesomeSnackbar(
-        title: 'Deteksi belum berhasil',
-        message: e.toString().replaceFirst('Exception: ', ''),
-        contentType: ContentType.failure,
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isSwitchingDetection = false;
-          _switchingToGroq = null;
-        });
-      }
+      if (mounted) setState(() => _engineInProgress = null);
     }
   }
 
@@ -297,7 +143,9 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
             children: [
               Positioned.fill(
                 child: PhotoView(
-                  imageProvider: FileImage(File(_currentImage.path)),
+                  imageProvider: FileImage(
+                    File(_controller.photoAnalysis.image.path),
+                  ),
                   backgroundDecoration: const BoxDecoration(
                     color: Colors.black,
                   ),
@@ -349,6 +197,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
   }
 
   Future<void> _submitReport() async {
+    if (_isSwitchingDetection) return;
     FocusScope.of(context).unfocus();
 
     if (!_formKey.currentState!.validate()) return;
@@ -818,18 +667,22 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
                 title: 'YOLO',
                 subtitle: 'Deteksi model lokal',
                 icon: Icons.center_focus_strong_rounded,
-                selected: !_isUsingGroq,
-                loading: _isSwitchingDetection && _switchingToGroq == false,
-                onTap: _selectYolo,
+                selected:
+                    _controller.photoAnalysis.requestedEngine ==
+                    ReportAiEngine.yolo,
+                loading: _engineInProgress == ReportAiEngine.yolo,
+                onTap: () => _selectEngine(ReportAiEngine.yolo),
               ),
               const SizedBox(width: 10),
               _buildDetectionOption(
                 title: 'Groq AI',
                 subtitle: 'Analisis gambar',
                 icon: Icons.psychology_alt_rounded,
-                selected: _isUsingGroq,
-                loading: _isSwitchingDetection && _switchingToGroq == true,
-                onTap: _switchDetectionToGroq,
+                selected:
+                    _controller.photoAnalysis.requestedEngine ==
+                    ReportAiEngine.groq,
+                loading: _engineInProgress == ReportAiEngine.groq,
+                onTap: () => _selectEngine(ReportAiEngine.groq),
               ),
             ],
           ),
@@ -852,8 +705,8 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
           GestureDetector(
             onTap: _showPhotoPreview,
             child: Image.file(
-              File(_currentImage.path),
-              key: ValueKey(_currentImage.path),
+              File(_controller.photoAnalysis.image.path),
+              key: ValueKey(_controller.photoAnalysis.image.path),
               width: double.infinity,
               height: 225,
               fit: BoxFit.cover,
@@ -931,10 +784,10 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
   }
 
   Widget _buildDetectionCard() {
-    final d = _currentDetection;
-    final confidence = d == null
-        ? 0.0
-        : d.confidence.clamp(0.0, 1.0).toDouble();
+    final analysis = _controller.photoAnalysis;
+    final d = analysis.primary;
+    final estimate = analysis.severityEstimate;
+    final confidence = d?.confidence ?? 0.0;
     final strong = confidence >= 0.8;
     final barColor = strong ? _ok : _warn;
 
@@ -967,7 +820,9 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
                       style: _text(14, weight: FontWeight.w800),
                     ),
                     Text(
-                      _isUsingGroq ? 'Analisis Groq AI' : 'Analisis YOLO',
+                      analysis.requestedEngine == null
+                          ? 'Pengisian manual'
+                          : 'Pilihan: ${analysis.requestedEngine!.label}',
                       style: _text(10, color: _muted),
                     ),
                   ],
@@ -980,116 +835,116 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  _isUsingGroq ? 'GROQ AI' : 'YOLO',
+                  analysis.provider?.label ?? 'Manual',
                   style: _text(9, weight: FontWeight.w800, color: _primary),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 17),
-          if (d == null)
+          if (analysis.bothEnginesFailed)
             _notice(
               icon: Icons.info_outline_rounded,
               color: _warn,
-              title: 'Belum ada hasil deteksi',
-              message: 'Belum ditemukan kerusakan yang dapat dikenali. Kamu tetap bisa memilih jenis kerusakan secara manual.',
+              title: 'Analisis foto belum berhasil',
+              message: 'Kedua mesin gagal menganalisis foto. Kamu tetap bisa mengirim laporan dengan mengisi rincian secara manual.',
             )
           else ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Container(
-                  width: 62,
-                  height: 62,
-                  decoration: BoxDecoration(
-                    color: _softBlue,
-                    borderRadius: BorderRadius.circular(15),
+            if (analysis.fallbackUsed) ...[
+              Text(
+                'Mesin pilihan gagal. Hasil berasal dari ${analysis.provider!.label}.',
+                style: _body,
+              ),
+              const SizedBox(height: 10),
+            ],
+            if (d == null || !d.hasDamage)
+              _notice(
+                icon: Icons.info_outline_rounded,
+                color: _warn,
+                title: d?.displayName ?? 'Belum ada kerusakan terdeteksi',
+                message: d?.description ?? 'Kamu tetap bisa memilih jenis kerusakan dan mengisi laporan secara manual.',
+              )
+            else ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 62,
+                    height: 62,
+                    decoration: BoxDecoration(
+                      color: _softBlue,
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: const Icon(
+                      Icons.warning_amber_rounded,
+                      color: _primary,
+                      size: 32,
+                    ),
                   ),
-                  child: const Icon(
-                    Icons.warning_amber_rounded,
-                    color: _primary,
-                    size: 32,
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          d.displayName,
+                          style: _text(17, weight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 4),
+                        Text('Jenis kerusakan terdeteksi', style: _body),
+                        const SizedBox(height: 6),
+                        Text(
+                          estimate == null
+                              ? 'Estimasi keparahan AI belum tersedia'
+                              : 'Estimasi keparahan AI: ${estimate.severityLabel}',
+                          style: _text(
+                            10.5,
+                            weight: FontWeight.w700,
+                            color: _muted,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 13),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(width: 5),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        d.displayName,
-                        style: _text(17, weight: FontWeight.w800),
+                        '${(confidence * 100).toStringAsFixed(1)}%',
+                        style: _text(
+                          21,
+                          weight: FontWeight.w800,
+                          color: barColor,
+                        ),
                       ),
-                      const SizedBox(height: 4),
-                      Text('Jenis kerusakan terdeteksi', style: _body),
-                      const SizedBox(height: 6),
-                      Builder(
-                        builder: (_) {
-                          final effectiveSeverity =
-                              (d.confidence >= 0.85 &&
-                                      (d.severity == 'ringan' ||
-                                          d.severity == 'sedang' ||
-                                          d.severity == 'berat'))
-                                  ? d.severity
-                                  : 'belum_dinilai';
-                          final sevColor = effectiveSeverity.severityColor;
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: sevColor.withOpacity(0.12),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              'Tingkat: ${effectiveSeverity.severityLabel}',
-                              style: _text(
-                                10.5,
-                                weight: FontWeight.w700,
-                                color: sevColor,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
+                      Text('Keyakinan', style: _text(9, color: _muted)),
                     ],
                   ),
-                ),
-                const SizedBox(width: 5),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '${(confidence * 100).toStringAsFixed(1)}%',
-                      style: _text(
-                        21,
-                        weight: FontWeight.w800,
-                        color: barColor,
-                      ),
-                    ),
-                    Text('Keyakinan', style: _text(9, color: _muted)),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: LinearProgressIndicator(
-                value: confidence,
-                minHeight: 7,
-                backgroundColor: _line,
-                color: barColor,
+                ],
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              strong
-                  ? 'Tingkat keyakinan tinggi. Tetap periksa kembali hasil deteksi.'
-                  : 'Tingkat keyakinan belum tinggi. Pastikan jenis kerusakan sesuai foto.',
-              style: _body,
-            ),
+              const SizedBox(height: 14),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: LinearProgressIndicator(
+                  value: confidence,
+                  minHeight: 7,
+                  backgroundColor: _line,
+                  color: barColor,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                strong
+                    ? 'Tingkat keyakinan tinggi. Tetap periksa kembali hasil deteksi.'
+                    : 'Tingkat keyakinan belum tinggi. Pastikan jenis kerusakan sesuai foto.',
+                style: _body,
+              ),
+              if (d.description case final description?) ...[
+                const SizedBox(height: 8),
+                Text(description, style: _body),
+              ],
+            ],
           ],
         ],
       ),
@@ -1123,7 +978,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
                   ),
                 )
                 .toList(),
-            onChanged: (value) => c.selectedWilayahId.value = value,
+            onChanged: c.selectWilayah,
             validator: (value) =>
                 value == null ? 'Pilih wilayah laporan' : null,
           ),
@@ -1246,8 +1101,11 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
   Widget _buildMapCard() {
     return Obx(() {
       final c = _controller;
-      final picked = c.pickedPoint.value ?? c.gpsPoint;
-      final distance = const Distance().distance(c.gpsPoint, picked);
+      final gps = c.gpsPoint;
+      final picked = c.pickedPoint.value;
+      final distance = gps != null && picked != null
+          ? const Distance().distance(gps, picked)
+          : null;
       final maxShift = ReportFormController.maxShiftMeters.toStringAsFixed(0);
 
       return _card(
@@ -1256,15 +1114,25 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
           children: [
             _sectionHeader(
               'Titik lokasi laporan',
-              subtitle:
-                  'Geser pin pada peta. Maksimal $maxShift m dari titik GPS.',
-              trailing: _chipButton(
-                label: 'Ke GPS',
-                onPressed: c.resetPoint,
-                icon: const Icon(Icons.my_location, size: 14),
-                color: _primary,
-              ),
+              subtitle: gps == null
+                  ? 'Pilih wilayah lalu ketuk peta untuk menandai lokasi kerusakan.'
+                  : 'Geser pin pada peta. Maksimal $maxShift m dari titik GPS.',
+              trailing: gps == null
+                  ? null
+                  : _chipButton(
+                      label: 'Ke GPS',
+                      onPressed: c.resetPoint,
+                      icon: const Icon(Icons.my_location, size: 14),
+                      color: _primary,
+                    ),
             ),
+            if (widget.locationPermissionDeniedForever)
+              TextButton(
+                onPressed: Geolocator.openAppSettings,
+                child: const Text(
+                  'Izin lokasi ditolak permanen. Buka Pengaturan untuk mengaktifkan GPS.',
+                ),
+              ),
             const SizedBox(height: 14),
             Container(
               height: 235,
@@ -1276,8 +1144,8 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
               child: FlutterMap(
                 mapController: c.mapController,
                 options: MapOptions(
-                  initialCenter: c.gpsPoint,
-                  initialZoom: 18,
+                  initialCenter: gps ?? _indramayuMapCenter,
+                  initialZoom: gps == null ? 12 : 18,
                   onTap: (tapPosition, point) => c.onMapTap(point),
                 ),
                 children: [
@@ -1286,10 +1154,10 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
                         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'com.roadis.app',
                   ),
-                  CircleLayer(
+                  if (gps != null) CircleLayer(
                     circles: [
                       CircleMarker(
-                        point: c.gpsPoint,
+                        point: gps,
                         radius: ReportFormController.maxShiftMeters,
                         useRadiusInMeter: true,
                         color: _primary.withValues(alpha: 0.12),
@@ -1300,8 +1168,8 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
                   ),
                   MarkerLayer(
                     markers: [
-                      Marker(
-                        point: c.gpsPoint,
+                      if (gps != null) Marker(
+                        point: gps,
                         width: 34,
                         height: 34,
                         child: Container(
@@ -1317,7 +1185,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
                           ),
                         ),
                       ),
-                      Marker(
+                      if (picked != null) Marker(
                         point: picked,
                         width: 44,
                         height: 44,
@@ -1349,11 +1217,14 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
-                    '${picked.latitude.toStringAsFixed(6)}, ${picked.longitude.toStringAsFixed(6)}',
+                    picked == null
+                        ? 'Titik laporan belum dipilih'
+                        : '${picked.latitude.toStringAsFixed(6)}, ${picked.longitude.toStringAsFixed(6)}',
                     style: _text(10, weight: FontWeight.w600),
                   ),
                 ),
-                Text('${distance.toStringAsFixed(1)} m dari GPS', style: _body),
+                if (distance != null)
+                  Text('${distance.toStringAsFixed(1)} m dari GPS', style: _body),
               ],
             ),
           ],
@@ -1366,6 +1237,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
     return Obx(() {
       final c = _controller;
       final checking = c.isCheckingRoad.value;
+      final point = c.pickedPoint.value;
       final error = c.roadCheckError.value;
       final detected = c.roadDetected.value;
 
@@ -1434,7 +1306,9 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
           icon: Icons.help_outline,
           color: const Color(0xFF64748B),
           title: 'Belum diperiksa',
-          message: 'Ketuk "Periksa ulang" untuk memeriksa jalan di pin.',
+          message: point == null
+              ? 'Pilih titik laporan pada peta terlebih dahulu.'
+              : 'Ketuk "Periksa ulang" untuk memeriksa jalan di pin.',
         );
       }
 
@@ -1447,9 +1321,9 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
               subtitle: 'Data jalan berdasarkan OpenStreetMap.',
               trailing: _chipButton(
                 label: 'Periksa ulang',
-                onPressed: checking
+                onPressed: checking || point == null
                     ? null
-                    : () => c.checkRoad(c.pickedPoint.value ?? c.gpsPoint),
+                    : () => c.checkRoad(point),
                 icon: const Icon(Icons.refresh_rounded, size: 15),
                 color: _primary,
               ),
@@ -1485,7 +1359,9 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
             width: double.infinity,
             height: 54,
             child: ElevatedButton(
-              onPressed: loading ? null : _submitReport,
+              onPressed: loading || _isSwitchingDetection
+                  ? null
+                  : _submitReport,
               style: ElevatedButton.styleFrom(
                 backgroundColor: _primary,
                 disabledBackgroundColor: _primary.withValues(alpha: 0.5),

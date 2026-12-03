@@ -4,8 +4,10 @@ class DetectionResult {
   final String displayName;
   final double confidence;
   final double x1, y1, x2, y2;
-  final String? severity;
+  final String? severityEstimate;
   final bool isRoad;
+  final String aiModel;
+  final String? description;
 
   DetectionResult({
     required this.classId,
@@ -16,12 +18,15 @@ class DetectionResult {
     required this.y1,
     required this.x2,
     required this.y2,
-    this.severity,
+    this.severityEstimate,
     this.isRoad = true,
+    required this.aiModel,
+    this.description,
   });
 
-    // buat ganti ke persen 
-    String get confidencePercent => '${(confidence * 100).round()}%';
+  bool get hasDamage => isRoad && kYoloClassNames.contains(className);
+
+  String get confidencePercent => '${(confidence * 100).round()}%';
 }
 
 // ini buat daftar kelas yang bisa dideteksi

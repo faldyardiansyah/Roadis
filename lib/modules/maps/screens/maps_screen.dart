@@ -7,7 +7,7 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:roadis/core/laporan/models/laporan_model.dart';
-import 'package:roadis/modules/history/screens/detail_laporan_screen.dart';
+import 'package:roadis/core/laporan/models/map_marker_model.dart';
 import 'package:roadis/utils/app_colors.dart';
 import 'package:roadis/utils/location_service.dart';
 import 'package:roadis/utils/widgets/show_snackbar.dart';
@@ -101,7 +101,7 @@ class _MapScreenState extends State<MapScreen> {
     _move(LatLng(first.latitude, first.longitude), 16.0);
   }
 
-  void _selectMarker(LaporanModel lap) {
+  void _selectMarker(MapMarkerModel lap) {
     HapticFeedback.selectionClick();
     _c.selectLaporan(lap);
     _move(LatLng(lap.latitude, lap.longitude), _mapController.camera.zoom);
@@ -992,7 +992,7 @@ class _UserDot extends StatelessWidget {
 }
 
 class _DetailCard extends StatelessWidget {
-  final LaporanModel laporan;
+  final MapMarkerModel laporan;
   final VoidCallback onClose;
 
   const _DetailCard({super.key, required this.laporan, required this.onClose});
@@ -1045,7 +1045,7 @@ class _DetailCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _Thumb(url: laporan.image, color: color),
+                _MarkerIcon(color: color),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -1127,7 +1127,7 @@ class _DetailCard extends StatelessWidget {
                       Text(
                         laporan.tipeKerusakan.isNotEmpty
                             ? laporan.tipeKerusakan
-                            : laporan.judul,
+                            : 'Kerusakan jalan',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.plusJakartaSans(
@@ -1147,34 +1147,12 @@ class _DetailCard extends StatelessWidget {
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              laporan.wilayahNama ?? laporan.judul,
+                              laporan.wilayahNama ?? 'Wilayah belum tersedia',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w500,
-                                color: AppColors.greyColor,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.access_time_rounded,
-                            size: 12,
-                            color: AppColors.lightGreyColor,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              laporan.waktuLaporan,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 11,
                                 color: AppColors.greyColor,
                               ),
                             ),
@@ -1190,49 +1168,6 @@ class _DetailCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  flex: 3,
-                  child: SizedBox(
-                    height: 44,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        Get.to(
-                          () => DetailLaporanScreen(laporan: laporan),
-                          transition: Transition.rightToLeft,
-                          duration: const Duration(milliseconds: 300),
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryColor,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Lihat Rincian',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                          const Icon(
-                            Icons.arrow_forward_rounded,
-                            size: 15,
-                            color: Colors.white,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 2,
                   child: SizedBox(
                     height: 44,
                     child: OutlinedButton.icon(
@@ -1271,35 +1206,22 @@ class _DetailCard extends StatelessWidget {
   }
 }
 
-class _Thumb extends StatelessWidget {
-  final String url;
+class _MarkerIcon extends StatelessWidget {
+  const _MarkerIcon({required this.color});
+
   final Color color;
-
-  const _Thumb({required this.url, required this.color});
-
-  Widget _placeholder() => Container(
-    color: color.withOpacity(0.1),
-    alignment: Alignment.center,
-    child: Icon(Icons.add_road_rounded, size: 28, color: color),
-  );
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: SizedBox(
-        width: 80,
-        height: 80,
-        child: url.isEmpty
-            ? _placeholder()
-            : Image.network(
-                url,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _placeholder(),
-                loadingBuilder: (_, child, progress) =>
-                    progress == null ? child : _placeholder(),
-              ),
+    return Container(
+      width: 64,
+      height: 64,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        color: color.withValues(alpha: 0.1),
       ),
+      child: Icon(Icons.add_road_rounded, size: 28, color: color),
     );
   }
 }

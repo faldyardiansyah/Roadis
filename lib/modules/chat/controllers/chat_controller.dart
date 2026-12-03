@@ -1,5 +1,5 @@
-
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:get/get.dart';
 import 'package:roadis/utils/widgets/show_snackbar.dart';
@@ -14,8 +14,7 @@ class ChatController extends GetxController {
 
   ChatController({required this.laporanId});
 
-  final RxList<ChatMessageModel> messages =
-      <ChatMessageModel>[].obs;
+  final RxList<ChatMessageModel> messages = <ChatMessageModel>[].obs;
 
   final RxBool isLoading = true.obs;
   final RxBool isSending = false.obs;
@@ -62,10 +61,13 @@ class ChatController extends GetxController {
     }
   }
 
-  Future<bool> kirimPesan(String teks) async {
+  Future<Uint8List> getCitizenAttachment(int chatId) =>
+      _service.getCitizenAttachment(chatId);
+
+  Future<bool> kirimPesan(String teks, {Uint8List? image}) async {
     final pesan = teks.trim();
 
-    if (pesan.isEmpty || isSending.value) {
+    if ((pesan.isEmpty && image == null) || isSending.value) {
       return false;
     }
 
@@ -75,12 +77,17 @@ class ChatController extends GetxController {
       await _service.kirimPesanWarga(
         laporanId: laporanId,
         pesan: pesan,
+        image: image,
       );
 
-      await muatChat();
+      await muatChat(silent: true);
       return true;
     } catch (e) {
-      showAwesomeSnackbar(title: 'Gagal', message: 'Pesan gagal di kirim', contentType: ContentType.failure);
+      showAwesomeSnackbar(
+        title: 'Gagal',
+        message: e is ChatException ? e.message : 'Pesan gagal dikirim',
+        contentType: ContentType.failure,
+      );
 
       return false;
     } finally {

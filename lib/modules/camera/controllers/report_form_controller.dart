@@ -11,20 +11,21 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:roadis/auth/services/session_storage.dart';
 import 'package:roadis/core/api_config.dart';
-import 'package:roadis/core/detection/models/detection_result.dart';
+import 'package:roadis/core/detection/models/report_photo_analysis.dart';
 import 'package:roadis/core/laporan/models/wilayah_model.dart';
-import 'package:camera/camera.dart';
 
 class ReportFormController extends GetxController {
-  late XFile image;
-  late Position position;
-  DetectionResult? detection;
+  late ReportPhotoAnalysis _photoAnalysis;
+  ReportPhotoAnalysis get photoAnalysis => _photoAnalysis;
+  String? _suggestedType;
+  String _suggestedTitle = '';
+  String _suggestedDescription = '';
   List<WilayahModel> wilayahList = [];
 
   late final TextEditingController judulController;
   late final TextEditingController deskripsiController;
 
-  late final LatLng gpsPoint;
+  late final LatLng? gpsPoint;
   final pickedPoint = Rxn<LatLng>();
   final MapController mapController = MapController();
   final Distance distance = const Distance();
@@ -33,7 +34,6 @@ class ReportFormController extends GetxController {
 
   final isSubmitting = false.obs;
   final isCheckingRoad = false.obs;
-  final isUsingGroq = false.obs;
 
   final selectedType = Rxn<String>();
   final selectedWilayahId = Rxn<int>();
@@ -46,6 +46,7 @@ class ReportFormController extends GetxController {
   final penjelasanKewenangan = Rxn<String>();
   final roadCheckError = Rxn<String>();
   int _roadCheckSeq = 0;
+  bool _wilayahSelectedManually = false;
 
   final List<String> jenisKerusakan = [
     'Retak Buaya',
@@ -71,37 +72,20 @@ class ReportFormController extends GetxController {
       '${_two(waktu.day)}/${_two(waktu.month)}/${waktu.year}';
 
   void initialize({
-    required XFile image,
-    required Position position,
-    required DetectionResult? detection,
+    required ReportPhotoAnalysis photoAnalysis,
+    required Position? position,
     required List<WilayahModel> wilayahList,
-    bool isUsingGroq = false,
   }) {
-    this.image = image;
-    this.position = position;
-    this.detection = detection;
     this.wilayahList = wilayahList;
-    this.isUsingGroq.value = isUsingGroq;
 
-    gpsPoint = LatLng(position.latitude, position.longitude);
-    pickedPoint.value = gpsPoint;
+    final gps = position == null
+        ? null
+        : LatLng(position.latitude, position.longitude);
+    gpsPoint = gps != null && _isValidPoint(gps) ? gps : null;
+    setPhotoAnalysis(photoAnalysis);
 
-    final confident = detection != null && detection.confidence >= 0.8;
-    final name = confident ? detection.displayName : null;
-
-    selectedType.value = name;
-
-    if (name != null) {
-      judulController.text = 'Laporan Kerusakan $name';
-      deskripsiController.text =
-          'Ditemukan kondisi kerusakan jalan berupa $name dengan tingkat keyakinan AI ${(detection!.confidence * 100).toStringAsFixed(1)}%. Mohon tindak lanjut dari pihak terkait.';
-    } else {
-      judulController.text = '';
-      deskripsiController.text = '';
-    }
-
-    detectWilayah(gpsPoint);
-    checkRoad(gpsPoint);
+    final initialPoint = gpsPoint;
+    if (initialPoint != null) _selectPoint(initialPoint);
   }
 
   @override
@@ -127,29 +111,41 @@ class ReportFormController extends GetxController {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
-  void updateImage(XFile newImage) {
-    image = newImage;
-  }
+  void setPhotoAnalysis(ReportPhotoAnalysis analysis) {
+    _photoAnalysis = analysis;
+    final detection = analysis.primary;
+    final suggestedType =
+        detection != null &&
+            detection.hasDamage &&
+            detection.confidence >= 0.8 &&
+            detection.confidence <= 1
+        ? detection.displayName
+        : null;
+    final suggestedTitle = suggestedType == null
+        ? ''
+        : 'Laporan Kerusakan $suggestedType';
+    final suggestedDescription = suggestedType == null
+        ? ''
+        : 'Ditemukan kondisi kerusakan jalan berupa $suggestedType dengan '
+              'tingkat keyakinan AI ${(detection!.confidence * 100).toStringAsFixed(1)}%. '
+              'Mohon tindak lanjut dari pihak terkait.';
 
-  void updateDetection(DetectionResult? newDetection) {
-    detection = newDetection;
-
-    if (newDetection != null && newDetection.confidence >= 0.8) {
-      final name = newDetection.displayName;
-
-      selectedType.value = name;
-      judulController.text = 'Laporan Kerusakan $name';
-      deskripsiController.text =
-          'Ditemukan kondisi kerusakan jalan berupa $name dengan tingkat keyakinan AI ${(newDetection.confidence * 100).toStringAsFixed(1)}%. Mohon tindak lanjut dari pihak terkait.';
-    } else {
-      selectedType.value = newDetection?.displayName;
-      judulController.clear();
-      deskripsiController.clear();
+    if (selectedType.value == _suggestedType) {
+      selectedType.value = suggestedType;
     }
+    if (judulController.text == _suggestedTitle) {
+      judulController.text = suggestedTitle;
+    }
+    if (deskripsiController.text == _suggestedDescription) {
+      deskripsiController.text = suggestedDescription;
+    }
+    _suggestedType = suggestedType;
+    _suggestedTitle = suggestedTitle;
+    _suggestedDescription = suggestedDescription;
   }
 
   Future<void> detectWilayah(LatLng point) async {
-    if (wilayahList.isEmpty) return;
+    if (wilayahList.isEmpty || _wilayahSelectedManually) return;
 
     try {
       final marks = await geo.placemarkFromCoordinates(
@@ -157,7 +153,12 @@ class ReportFormController extends GetxController {
         point.longitude,
       );
 
-      if (marks.isEmpty) return;
+      if (isClosed ||
+          marks.isEmpty ||
+          _wilayahSelectedManually ||
+          pickedPoint.value != point) {
+        return;
+      }
 
       final m = marks.first;
       final candidates = [
@@ -166,8 +167,6 @@ class ReportFormController extends GetxController {
         m.subAdministrativeArea,
         m.administrativeArea,
       ].whereType<String>().map(_norm).where((e) => e.isNotEmpty).toList();
-
-      debugPrint('Geocode: $candidates');
 
       for (final w in wilayahList) {
         final name = _norm(w.nama);
@@ -178,32 +177,47 @@ class ReportFormController extends GetxController {
           return;
         }
       }
-    } catch (e) {
-      debugPrint('Gagal deteksi wilayah: $e');
+    } catch (_) {
+      // Wilayah masih dapat dipilih secara manual.
     }
   }
 
+  void selectWilayah(int? id) {
+    _wilayahSelectedManually = id != null;
+    selectedWilayahId.value = id;
+  }
+
+  static bool _isValidPoint(LatLng point) =>
+      point.latitude.isFinite &&
+      point.longitude.isFinite &&
+      point.latitude.abs() <= 90 &&
+      point.longitude.abs() <= 180;
+
   LatLng clampToZone(LatLng point) {
-    final d = distance.distance(gpsPoint, point);
+    final gps = gpsPoint;
+    if (gps == null) return point;
+    final d = distance.distance(gps, point);
     if (d <= maxShiftMeters) return point;
 
-    final bearing = distance.bearing(gpsPoint, point);
-    return distance.offset(gpsPoint, maxShiftMeters, bearing);
+    final bearing = distance.bearing(gps, point);
+    return distance.offset(gps, maxShiftMeters, bearing);
   }
 
   void onMapTap(LatLng point) {
-    final clamped = clampToZone(point);
-    pickedPoint.value = clamped;
+    if (_isValidPoint(point)) _selectPoint(clampToZone(point));
+  }
 
-    detectWilayah(clamped);
-    checkRoad(clamped);
+  void _selectPoint(LatLng point) {
+    pickedPoint.value = point;
+    detectWilayah(point);
+    checkRoad(point);
   }
 
   void resetPoint() {
-    pickedPoint.value = gpsPoint;
-    mapController.move(gpsPoint, 20);
-    detectWilayah(gpsPoint);
-    checkRoad(gpsPoint);
+    final gps = gpsPoint;
+    if (gps == null) return;
+    mapController.move(gps, 20);
+    _selectPoint(gps);
   }
 
   Future<void> checkRoad(LatLng point) async {
@@ -235,17 +249,11 @@ class ReportFormController extends GetxController {
         headers['Authorization'] = 'Bearer $token';
       }
 
-      debugPrint('CEK JALAN #$seq REQUEST: $uri');
-
       final response = await http
           .get(uri, headers: headers)
           .timeout(const Duration(seconds: 30));
 
       if (seq != _roadCheckSeq) return;
-
-      debugPrint(
-        'CEK JALAN #$seq HTTP ${response.statusCode}: ${response.body}',
-      );
 
       dynamic body;
 
@@ -349,8 +357,6 @@ class ReportFormController extends GetxController {
 
       roadDetected.value = null;
       roadCheckError.value = e.toString().replaceFirst('Exception: ', '');
-
-      debugPrint('GAGAL CEK JALAN: $e');
     } finally {
       if (seq == _roadCheckSeq) {
         isCheckingRoad.value = false;
@@ -360,6 +366,11 @@ class ReportFormController extends GetxController {
 
   Future<Map<String, dynamic>?> submitReport() async {
     if (isSubmitting.value) return null;
+
+    final point = pickedPoint.value;
+    if (point == null || !_isValidPoint(point)) {
+      throw Exception('Ketuk peta untuk memilih titik laporan.');
+    }
 
     final token = SessionStorage.getToken()?.trim();
 
@@ -389,31 +400,27 @@ class ReportFormController extends GetxController {
       throw Exception('Silakan pilih jenis kerusakan jalan.');
     }
 
-    if (await image.length() == 0) {
-      throw Exception('Foto laporan kosong. Silakan ambil foto kembali.');
-    }
-
     isSubmitting.value = true;
 
     try {
-      final point = pickedPoint.value ?? gpsPoint;
+      final analysis = photoAnalysis;
+      final image = analysis.image;
+      if (await image.length() == 0) {
+        throw Exception('Foto laporan kosong. Silakan ambil foto kembali.');
+      }
       final uri = Uri.parse('${ApiConfig.baseUrl}/warga/laporan');
 
-      final request = http.MultipartRequest('POST', uri);
+      final abort = Completer<void>();
+      final request = http.AbortableMultipartRequest(
+        'POST',
+        uri,
+        abortTrigger: abort.future,
+      )..followRedirects = false;
 
       request.headers.addAll({
         'Accept': 'application/json',
         'Authorization': 'Bearer $token',
       });
-
-      final det = detection;
-      final autoSeverity = (det != null &&
-              det.confidence >= 0.85 &&
-              (det.severity == 'ringan' ||
-                  det.severity == 'sedang' ||
-                  det.severity == 'berat'))
-          ? det.severity!
-          : 'belum_dinilai';
 
       request.fields.addAll({
         'judul': judul,
@@ -422,29 +429,21 @@ class ReportFormController extends GetxController {
         'wilayah_id': wilayahId.toString(),
         'latitude': point.latitude.toString(),
         'longitude': point.longitude.toString(),
-        'severity': autoSeverity,
+        ...analysis.multipartFields(),
       });
-
-      if (detection != null) {
-        request.fields['ai_model'] =
-            isUsingGroq.value ? 'groq_qwen3.8-27b' : 'yolov11';
-        request.fields['ai_confidence'] =
-            detection!.confidence.toStringAsFixed(4);
-        request.fields['ai_label'] = detection!.displayName;
-      }
 
       request.files.add(await http.MultipartFile.fromPath('foto', image.path));
 
-      debugPrint('KIRIM LAPORAN: $uri');
-
-      final streamedResponse = await request.send().timeout(
-        const Duration(seconds: 60),
-      );
-
-      final response = await http.Response.fromStream(streamedResponse);
-
-      debugPrint('STATUS LAPORAN: ${response.statusCode}');
-      debugPrint('RESPONS LAPORAN: ${response.body}');
+      final response = await request
+          .send()
+          .then(http.Response.fromStream)
+          .timeout(
+            const Duration(seconds: 60),
+            onTimeout: () {
+              abort.complete();
+              throw TimeoutException('upload foto');
+            },
+          );
 
       dynamic body;
 
@@ -489,9 +488,6 @@ class ReportFormController extends GetxController {
       throw Exception(
         'Tidak dapat terhubung ke server. Periksa koneksi internet kamu.',
       );
-    } catch (e) {
-      debugPrint('GAGAL KIRIM LAPORAN: $e');
-      rethrow;
     } finally {
       isSubmitting.value = false;
     }

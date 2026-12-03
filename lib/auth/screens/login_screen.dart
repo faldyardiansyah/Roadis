@@ -75,50 +75,43 @@ class _LoginScreenState extends State<LoginScreen> {
                         // HEADER
                         _anim(
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(28, 24, 28, 36),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Halo,\nselamat datang.',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 32,
-                                          height: 1.12,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: -1,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 10),
-                                      Text(
-                                        'Masuk untuk melapor dan memantau perbaikan jalan di Indramayu.',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 13.5,
-                                          height: 1.5,
-                                          color: Colors.white.withOpacity(0.8),
-                                        ),
-                                      ),
-                                    ],
+                            padding: const EdgeInsets.fromLTRB(28, 16, 28, 28),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Transform.translate(
+                                    offset: const Offset(-6, 0),
+                                    child: Image.asset(
+                                      'assets/images/Logo-ROADIS.png',
+                                      height: 68,
+                                      fit: BoxFit.contain,
+                                      semanticLabel: 'ROADIS',
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 16),
-                                Container(
-                                  width: 56,
-                                  height: 56,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(16),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Halo,\nselamat datang.',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 32,
+                                      height: 1.12,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -1,
+                                      color: Colors.white,
+                                    ),
                                   ),
-                                  child: Center(
-                                    child: Image.asset('assets/images/logo.png')
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    'Masuk untuk melapor dan memantau perbaikan jalan di Indramayu.',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 13.5,
+                                      height: 1.5,
+                                      color: Colors.white.withOpacity(0.8),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                           0,

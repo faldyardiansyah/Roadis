@@ -67,14 +67,9 @@ class _HomeHeaderState extends State<HomeHeader> {
         ),
       );
 
-      debugPrint(
-        'GPS: ${pos.latitude}, ${pos.longitude} (akurasi ${pos.accuracy} m)',
-      );
-
       final nama = await _reverseGeocode(pos.latitude, pos.longitude);
       _setLokasi(nama ?? 'Lokasi tidak diketahui');
-    } catch (e) {
-      debugPrint('Gagal ambil lokasi: $e');
+    } catch (_) {
       _setLokasi('Gagal memuat lokasi');
     }
   }
@@ -97,7 +92,6 @@ class _HomeHeaderState extends State<HomeHeader> {
         .get(url, headers: {'User-Agent': 'Jalan-Rusak/1.0'})
         .timeout(const Duration(seconds: 8));
 
-    debugPrint('Nominatim: ${res.body}');
     if (res.statusCode != 200) return null;
 
     final addr = (jsonDecode(res.body)['address'] ?? {}) as Map;

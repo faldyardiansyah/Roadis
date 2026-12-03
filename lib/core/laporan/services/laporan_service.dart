@@ -7,6 +7,7 @@ import 'package:roadis/core/api_config.dart';
 import 'package:roadis/auth/services/session_storage.dart';
 
 import '../models/laporan_model.dart';
+import '../models/map_marker_model.dart';
 import '../models/wilayah_model.dart';
 
 class LaporanException implements Exception {
@@ -24,9 +25,9 @@ class LaporanService {
     return _parseList(body);
   }
 
-  Future<List<LaporanModel>> getPeta() async {
+  Future<List<MapMarkerModel>> getPeta() async {
     final body = await _get('/warga/laporan/peta');
-    return _parseList(body);
+    return MapMarkerModel.parseList(body['data']);
   }
 
   Future<List<WilayahModel>> getWilayah() async {

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 import 'package:camera/camera.dart';
@@ -13,9 +12,9 @@ import 'package:http/http.dart' as http;
 
 import 'package:roadis/auth/services/session_storage.dart';
 import 'package:roadis/core/api_config.dart';
-import 'package:roadis/core/detection/models/detection_result.dart';
+import 'package:roadis/core/detection/models/report_photo_analysis.dart';
 import 'package:roadis/core/detection/services/detection_service.dart';
-import 'package:roadis/core/detection/services/groq_service.dart';
+import 'package:roadis/core/detection/services/report_photo_analyzer.dart';
 import 'package:roadis/core/laporan/models/wilayah_model.dart';
 import 'package:roadis/utils/app_colors.dart';
 import 'package:roadis/utils/widgets/show_snackbar.dart';
@@ -38,12 +37,11 @@ class _ReportCameraScreenState extends State<ReportCameraScreen>
 
   final DetectionService _detectionService = DetectionService();
 
-  /// 'yolo' (lokal) atau 'groq' (cloud)
-  String _selectedEngine = 'yolo';
+  ReportAiEngine _selectedEngine = ReportAiEngine.yolo;
 
   bool _isProcessing = false;
   String _processingLabel = '';
-  bool _modelLoaded = false;
+  bool _isLoadingModel = true;
   bool _isFlashOn = false;
   bool _isLoadingWilayah = false;
 
@@ -63,15 +61,19 @@ class _ReportCameraScreenState extends State<ReportCameraScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (_cameraController == null) _initializeCamera();
+      return;
+    }
     final controller = _cameraController;
     if (controller == null || !controller.value.isInitialized) return;
 
     if (state == AppLifecycleState.inactive) {
-      _cameraController = null;
-      controller.dispose();
-      if (mounted) setState(() => _isFlashOn = false);
-    } else if (state == AppLifecycleState.resumed) {
-      _initializeCamera();
+      setState(() {
+        _cameraController = null;
+        _isFlashOn = false;
+      });
+      unawaited(controller.dispose());
     }
   }
 
@@ -138,14 +140,10 @@ class _ReportCameraScreenState extends State<ReportCameraScreen>
   Future<void> _loadModel() async {
     try {
       await _detectionService.loadModel();
-      if (mounted) setState(() => _modelLoaded = true);
-    } catch (e) {
-      debugPrint('Gagal load model: $e');
-      _showSnack(
-        'Model lokal gagal dimuat',
-        'Deteksi YOLO tidak tersedia. Coba mode Groq AI.',
-        ContentType.failure,
-      );
+    } catch (_) {
+      // Analisis foto dapat mencoba memuat ulang model atau memakai Groq.
+    } finally {
+      if (mounted) setState(() => _isLoadingModel = false);
     }
   }
 
@@ -240,68 +238,32 @@ class _ReportCameraScreenState extends State<ReportCameraScreen>
     }
   }
 
-  Future<Position> _getLocation() async {
-    if (!await Geolocator.isLocationServiceEnabled()) {
-      throw Exception('GPS belum aktif. Aktifkan GPS lalu coba lagi.');
-    }
-
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-
-    if (permission == LocationPermission.denied) {
-      throw Exception('Izin lokasi dibutuhkan untuk mengirim laporan.');
-    }
-    if (permission == LocationPermission.deniedForever) {
-      throw Exception(
-        'Izin lokasi ditolak permanen. Aktifkan lewat pengaturan aplikasi.',
-      );
-    }
-
+  Future<({Position? position, bool deniedForever})> _getLocation() async {
     try {
-      return await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
-        timeLimit: const Duration(seconds: 20),
-      );
-    } on TimeoutException {
-      throw Exception(
-        'Titik GPS belum didapat. Coba lagi di tempat yang lebih terbuka.',
-      );
-    }
-  }
-
-  /// Menjalankan deteksi sesuai mesin yang dipilih.
-  /// Mengembalikan hasil terbaik dan gambar yang ditampilkan di form
-  /// (gambar beranotasi untuk YOLO, gambar asli untuk Groq).
-  Future<(DetectionResult?, XFile)> _detect(
-    Uint8List bytes,
-    XFile original,
-  ) async {
-    if (_selectedEngine == 'groq') {
-      try {
-        return (await GroqService.detectRoadDamage(bytes), original);
-      } catch (e) {
-        debugPrint('Groq detection error: $e');
-        if (!_modelLoaded) rethrow;
-        _showSnack(
-          'Groq tidak bisa dipakai',
-          'Deteksi dialihkan ke model lokal.',
-          ContentType.help,
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        return (position: null, deniedForever: false);
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission != LocationPermission.whileInUse &&
+          permission != LocationPermission.always) {
+        return (
+          position: null,
+          deniedForever: permission == LocationPermission.deniedForever,
         );
       }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 12),
+        ),
+      );
+      return (position: position, deniedForever: false);
+    } catch (_) {
+      return (position: null, deniedForever: false);
     }
-
-    if (!_modelLoaded) return (null, original);
-
-    final detections = await _detectionService.detect(bytes);
-    if (detections.isEmpty) return (null, original);
-
-    final annotated = _detectionService.drawDetections(bytes, detections);
-    final path = '${original.path}_det.jpg';
-    await File(path).writeAsBytes(annotated);
-
-    return (detections.first, XFile(path));
   }
 
   Future<void> _takePicture() async {
@@ -322,27 +284,30 @@ class _ReportCameraScreenState extends State<ReportCameraScreen>
       await _turnOffFlash();
 
       _setProcessing('Mencari titik GPS...');
-      final position = await _getLocation();
+      final location = await _getLocation();
 
-      _setProcessing(
-        _selectedEngine == 'groq'
-            ? 'Menganalisis dengan Groq AI...'
-            : 'Menganalisis dengan YOLO...',
+      if (!mounted) return;
+      final requested = _selectedEngine;
+      final analyzer = ReportPhotoAnalyzer.forReport(image, _detectionService);
+      final analysis = await analyzer.analyze(
+        requested,
+        onAttempt: (engine) => _setProcessing(
+          engine == requested
+              ? 'Menganalisis dengan ${engine.label}...'
+              : 'Mencoba mesin alternatif ${engine.label}...',
+        ),
       );
-      final bytes = await image.readAsBytes();
-      final (detection, displayImage) = await _detect(bytes, image);
 
       await wilayahFuture;
       if (!mounted) return;
 
       await Get.to(
         () => ReportFormScreen(
-          image: displayImage,
-          rawImage: image,
-          position: position,
-          detection: detection,
+          photoAnalysis: analysis,
+          analyzer: analyzer,
+          position: location.position,
+          locationPermissionDeniedForever: location.deniedForever,
           wilayahList: _wilayahList,
-          isUsingGroq: _selectedEngine == 'groq',
         ),
       );
     } catch (e) {
@@ -478,7 +443,7 @@ class _ReportCameraScreenState extends State<ReportCameraScreen>
   }
 
   Widget _engineButton({
-    required String id,
+    required ReportAiEngine id,
     required String label,
     required IconData icon,
   }) {
@@ -531,13 +496,13 @@ class _ReportCameraScreenState extends State<ReportCameraScreen>
         mainAxisSize: MainAxisSize.min,
         children: [
           _engineButton(
-            id: 'yolo',
+            id: ReportAiEngine.yolo,
             label: 'YOLO11s Lokal',
             icon: Icons.memory_rounded,
           ),
           const SizedBox(width: 4),
           _engineButton(
-            id: 'groq',
+            id: ReportAiEngine.groq,
             label: 'Groq Cloud',
             icon: Icons.cloud_outlined,
           ),
@@ -547,14 +512,17 @@ class _ReportCameraScreenState extends State<ReportCameraScreen>
   }
 
   Widget _buildStatusLine() {
-    final isGroq = _selectedEngine == 'groq';
-    final ready = isGroq || _modelLoaded;
+    final isGroq = _selectedEngine == ReportAiEngine.groq;
+    final modelLoaded = _detectionService.isModelLoaded;
+    final ready = isGroq || modelLoaded;
 
     final text = isGroq
         ? 'Groq Vision siap, butuh koneksi internet'
-        : (_modelLoaded
-              ? 'Model lokal siap, bisa dipakai tanpa internet'
-              : 'Memuat model lokal...');
+        : modelLoaded
+        ? 'Model lokal siap, bisa dipakai tanpa internet'
+        : _isLoadingModel
+        ? 'Memuat model lokal...'
+        : 'Model lokal belum siap. Analisis bisa mencoba Groq.';
 
     return Row(
       mainAxisSize: MainAxisSize.min,

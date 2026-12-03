@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:http/http.dart' as http;
 import 'package:roadis/core/api_config.dart';
 
@@ -88,11 +89,97 @@ class AuthService {
   }
 
   Future<LoginResult> loginWithGoogle({required String idToken}) async {
-    final body = await _post('/auth/google', {
-      'id_token': idToken,
-    }, expected: 200);
+    final client = http.Client();
+    try {
+      final uri = Uri.parse('${ApiConfig.baseUrl}/auth/google');
+      if (uri.host.isEmpty ||
+          !const {'http', 'https'}.contains(uri.scheme) ||
+          (kReleaseMode && uri.scheme != 'https')) {
+        throw AuthException(
+          'Login Google memerlukan alamat Backend yang aman.',
+        );
+      }
+      final request = http.Request('POST', uri)
+        ..followRedirects = false
+        ..headers.addAll(_headers)
+        ..body = jsonEncode({'id_token': idToken});
 
-    return LoginResult(body['token'], UserModel.fromJson(body['user']));
+      final response = await client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) {
+        throw AuthException(_googleLoginFailure(response));
+      }
+
+      final body = jsonDecode(response.body);
+      if (body is! Map<String, dynamic> ||
+          body['status'] != 'success' ||
+          body['token'] is! String ||
+          (body['token'] as String).trim().isEmpty ||
+          body['user'] is! Map<String, dynamic>) {
+        throw AuthException('Respons login ROADIS tidak lengkap.');
+      }
+      final user = UserModel.fromJson(body['user']);
+      if (user.id <= 0 || user.role != 'warga') {
+        throw AuthException('Profil pada respons login ROADIS tidak valid.');
+      }
+      return LoginResult(body['token'], user);
+    } on SocketException catch (e) {
+      const refusedConnectionCodes = {
+        61,
+        111,
+        10061,
+      }; // macOS, Android/Linux, Windows.
+      if (refusedConnectionCodes.contains(e.osError?.errorCode)) {
+        throw AuthException(
+          'Koneksi ke Backend ROADIS ditolak. Pastikan Backend sedang berjalan.',
+        );
+      }
+      throw AuthException(
+        'Backend ROADIS tidak dapat dijangkau. Periksa jaringan.',
+      );
+    } on http.ClientException {
+      throw AuthException(
+        'Backend ROADIS tidak dapat dijangkau. Periksa jaringan.',
+      );
+    } on TimeoutException {
+      throw AuthException(
+        'Backend ROADIS tidak merespons tepat waktu. Periksa jaringan lalu coba lagi.',
+      );
+    } on FormatException {
+      throw AuthException('Respons login ROADIS tidak valid.');
+    } on TypeError {
+      throw AuthException('Profil pada respons login ROADIS tidak valid.');
+    } finally {
+      client.close();
+    }
+  }
+
+  String _googleLoginFailure(http.Response response) {
+    switch (response.statusCode) {
+      case 400:
+        return 'Permintaan login Google tidak lengkap. Coba masuk lagi.';
+      case 401:
+        try {
+          final body = jsonDecode(response.body);
+          if (body is Map<String, dynamic> &&
+              body['code'] == 'google_email_not_authoritative') {
+            return 'Gunakan akun Gmail atau Google Workspace untuk login ROADIS.';
+          }
+        } on FormatException {
+          // Keep the HTTP status message when a proxy returns a non-JSON body.
+        }
+        return 'Token Google ditolak atau kedaluwarsa. Coba masuk lagi.';
+      case 403:
+        return 'Login Google hanya untuk akun Warga. Gunakan email dan kata sandi.';
+      case 503:
+        return 'Login Google di Backend ROADIS belum tersedia. Hubungi pengelola.';
+      case >= 500:
+        return 'Backend ROADIS gagal menyelesaikan login. Coba lagi nanti.';
+      default:
+        return 'Login Google gagal. Status HTTP ${response.statusCode}.';
+    }
   }
 
   Future<Map<String, dynamic>> getProfile() async {
