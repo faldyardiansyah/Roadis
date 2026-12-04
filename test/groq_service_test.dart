@@ -4,10 +4,11 @@ import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:roadis/auth/models/user_model.dart';
+import 'package:roadis/auth/services/session_storage.dart';
 import 'package:roadis/core/api_config.dart';
 import 'package:roadis/core/detection/models/detection_result.dart';
 import 'package:roadis/core/detection/models/report_photo_analysis.dart';
@@ -17,11 +18,8 @@ import 'package:roadis/core/detection/services/report_photo_analyzer.dart';
 import 'package:roadis/modules/camera/controllers/report_form_controller.dart';
 
 void main() {
-  final binding = TestWidgetsFlutterBinding.ensureInitialized();
-  const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+  TestWidgetsFlutterBinding.ensureInitialized();
   final photo = Uint8List.fromList([1, 2, 3]);
-  late Directory storageDir;
-  late GetStorage storage;
   final analysis = {
     'is_road': true,
     'damage_type': 'pothole',
@@ -31,30 +29,13 @@ void main() {
     'ai_model': 'groq_qwen3.8-27b',
   };
 
-  setUpAll(() async {
-    storageDir = await Directory.systemTemp.createTemp('roadis-ai-test-');
-    binding.defaultBinaryMessenger.setMockMethodCallHandler(pathProvider, (
-      call,
-    ) async {
-      if (call.method == 'getApplicationDocumentsDirectory') {
-        return storageDir.path;
-      }
-      throw MissingPluginException(call.method);
-    });
-    await GetStorage.init();
-    storage = GetStorage();
-  });
-  setUp(() => storage.writeInMemory('token', 'mock-citizen-session'));
-  tearDownAll(() async {
-    binding.defaultBinaryMessenger.setMockMethodCallHandler(pathProvider, null);
-    // GetStorage holds the file open for the lifetime of the process.
-    if (!Platform.isWindows) {
-      for (final entry in storageDir.listSync().whereType<File>()) {
-        await entry.delete();
-      }
-      await storageDir.delete();
-    }
-  });
+  setUp(
+    () => SessionStorage.save(
+      'mock-citizen-session',
+      UserModel(id: 1, nama: 'Warga Uji', email: 'ai@example.invalid'),
+      persist: false,
+    ),
+  );
 
   MockClient responding(Map<String, Object> data) => MockClient(
     (_) async =>
@@ -188,7 +169,7 @@ void main() {
   );
 
   test('does not send the photo if the user session is missing', () async {
-    storage.writeInMemory('token', '');
+    await SessionStorage.clear();
     await expectLater(
       GroqService.detectRoadDamage(
         photo,
@@ -204,7 +185,9 @@ void main() {
     late XFile annotated;
 
     setUp(() async {
-      final directory = await storageDir.createTemp('photo-');
+      final directory = await Directory.systemTemp.createTemp(
+        'roadis-ai-photo-',
+      );
       final originalFile = await File('${directory.path}/jalan.jpg')
           .writeAsBytes(photo);
       final annotatedFile = await File('${directory.path}/detected.jpg')

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:roadis/core/api_config.dart';
+import 'package:roadis/core/backend_http.dart';
 import 'package:roadis/auth/services/session_storage.dart';
 
 import '../models/chat_message_model.dart';
@@ -40,25 +41,13 @@ class ChatService {
   }) async {
     try {
       final uri = Uri.parse('${ApiConfig.baseUrl}$path');
-      final headers = _headers();
-
-      late http.Response response;
-
-      if (method == 'GET') {
-        response = await http
-            .get(uri, headers: headers)
-            .timeout(const Duration(seconds: 15));
-      } else if (method == 'POST') {
-        response = await http
-            .post(uri, headers: headers, body: jsonEncode(data ?? {}))
-            .timeout(const Duration(seconds: 15));
-      } else if (method == 'PUT') {
-        response = await http
-            .put(uri, headers: headers, body: jsonEncode(data ?? {}))
-            .timeout(const Duration(seconds: 15));
-      } else {
+      if (!const {'GET', 'POST', 'PUT'}.contains(method)) {
         throw ChatException('Metode request tidak didukung');
       }
+      final response = await requestBackend(
+        method, uri, headers: _headers(),
+        body: method == 'GET' ? null : jsonEncode(data ?? {}),
+      ).timeout(const Duration(seconds: 15));
 
       final decoded = response.body.isEmpty
           ? <String, dynamic>{}

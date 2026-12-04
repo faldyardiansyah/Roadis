@@ -1,36 +1,24 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:roadis/auth/models/user_model.dart';
+import 'package:roadis/auth/services/session_storage.dart';
 import 'package:roadis/core/api_config.dart';
 import 'package:roadis/modules/chat/models/chat_message_model.dart';
 import 'package:roadis/modules/chat/services/chat_service.dart';
 
 void main() {
-  final binding = TestWidgetsFlutterBinding.ensureInitialized();
   const session = 'synthetic-chat-jwt';
-  late Directory storage;
-  setUpAll(() async {
-    storage = await Directory.systemTemp.createTemp('roadis-chat-test-');
-    binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('plugins.flutter.io/path_provider'),
-      (call) async {
-        if (call.method == 'getApplicationDocumentsDirectory') {
-          return storage.path;
-        }
-        throw MissingPluginException(call.method);
-      },
-    );
-    await GetStorage.init();
-    await GetStorage().write('token', session);
-  });
-  tearDownAll(() async {
-    if (!Platform.isWindows) await storage.delete(recursive: true);
-  });
+  setUpAll(
+    () => SessionStorage.save(
+      session,
+      UserModel(id: 1, nama: 'Warga Uji', email: 'chat@example.invalid'),
+      persist: false,
+    ),
+  );
 
   final image = Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10]);
 

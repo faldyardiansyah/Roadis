@@ -8,6 +8,7 @@ import 'package:roadis/routes/app_routes.dart';
 import 'package:roadis/utils/widgets/loading_overlay.dart';
 import 'package:roadis/utils/widgets/show_snackbar.dart';
 
+import '../auth_validation.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../services/session_storage.dart';
@@ -24,22 +25,74 @@ class AuthController extends GetxController {
   final registerEmailC = TextEditingController();
   final registerPassC = TextEditingController();
   final registerCaptchaC = TextEditingController();
+  final registerOtpC = TextEditingController();
 
   final captchaId = ''.obs;
   final captchaQuestion = ''.obs;
   final isLoadingCaptcha = false.obs;
+  final isRegistrationBusy = false.obs;
+  final registerOtpEmail = ''.obs;
 
   Future<void> loadCaptcha() async {
+    if (isRegistrationBusy.value) return;
+    await _loadCaptcha();
+  }
+
+  Future<void> _loadCaptcha() async {
+    if (isLoadingCaptcha.value) return;
     isLoadingCaptcha.value = true;
+    captchaId.value = '';
+    registerCaptchaC.clear();
     try {
       final res = await _service.getCaptcha();
       captchaId.value = res.captchaId;
       captchaQuestion.value = res.question;
-      registerCaptchaC.clear();
     } catch (_) {
       captchaQuestion.value = 'Gagal memuat';
     } finally {
       isLoadingCaptcha.value = false;
+    }
+  }
+
+  void clearRegisterOtp() {
+    registerOtpEmail.value = '';
+    registerOtpC.clear();
+  }
+
+  void registerEmailChanged(String value) {
+    if (value.trim().toLowerCase() != registerOtpEmail.value) {
+      clearRegisterOtp();
+    }
+  }
+
+  Future<void> sendRegisterOtp() async {
+    if (isRegistrationBusy.value || isLoadingCaptcha.value) return;
+    final email = registerEmailC.text.trim();
+    final challenge = captchaId.value;
+    final answer = registerCaptchaC.text.trim();
+    if (!GetUtils.isEmail(email)) {
+      _error('OTP Gagal', 'Masukkan alamat email yang valid.');
+      return;
+    }
+    if (challenge.isEmpty || answer.isEmpty) {
+      _error('OTP Gagal', 'Isi jawaban verifikasi keamanan terlebih dahulu.');
+      return;
+    }
+
+    isRegistrationBusy.value = true;
+    try {
+      await _service.sendRegisterOtp(
+        email: email,
+        captchaId: challenge,
+        captchaAnswer: answer,
+      );
+      registerOtpC.clear();
+      registerOtpEmail.value = email.toLowerCase();
+    } on AuthException catch (error) {
+      _error('OTP Gagal', error.message);
+    } finally {
+      await _loadCaptcha();
+      isRegistrationBusy.value = false;
     }
   }
 
@@ -192,9 +245,11 @@ class AuthController extends GetxController {
   }
 
   Future<void> register(bool agreeTerms) async {
+    if (isRegistrationBusy.value || isLoadingCaptcha.value) return;
     final name = nameC.text.trim();
     final email = registerEmailC.text.trim();
     final password = registerPassC.text;
+    final otp = registerOtpC.text;
     final captchaAnswer = registerCaptchaC.text.trim();
 
     if (name.isEmpty || email.isEmpty || password.isEmpty) {
@@ -207,8 +262,13 @@ class AuthController extends GetxController {
       return;
     }
 
-    if (password.length < 6) {
-      _error('Gagal', 'Kata sandi minimal 6 karakter.');
+    final passwordError = newPasswordError(password);
+    if (passwordError != null) {
+      _error('Gagal', passwordError);
+      return;
+    }
+    if (registerOtpEmail.value != email.toLowerCase() || !isValidOtp(otp)) {
+      _error('Gagal', 'Minta kode untuk email ini, lalu masukkan 6 digit OTP.');
       return;
     }
     if (captchaId.value.isEmpty || captchaAnswer.isEmpty) {
@@ -225,31 +285,31 @@ class AuthController extends GetxController {
       return;
     }
 
-    showLoadingOverlay();
-
-    final error = await _service.register(
-      name: name,
-      email: email,
-      password: password,
-      captchaId: captchaId.value,
-      captchaAnswer: captchaAnswer,
-    );
-
-    if (error != null) {
-      Get.back();
-      _error('Registrasi Gagal', error);
-      await loadCaptcha();
-      return;
+    isRegistrationBusy.value = true;
+    try {
+      final error = await _service.register(
+        name: name,
+        email: email,
+        password: password,
+        otp: otp,
+        captchaId: captchaId.value,
+        captchaAnswer: captchaAnswer,
+      );
+      if (error != null) {
+        _error('Registrasi Gagal', error);
+        await _loadCaptcha();
+        return;
+      }
+    } finally {
+      isRegistrationBusy.value = false;
     }
-
-    await Future.delayed(const Duration(milliseconds: 1500));
 
     nameC.clear();
     registerEmailC.clear();
     registerPassC.clear();
     registerCaptchaC.clear();
+    clearRegisterOtp();
 
-    Get.back();
     Get.offAllNamed(AppRoutes.login);
 
     showAwesomeSnackbar(
@@ -261,20 +321,24 @@ class AuthController extends GetxController {
 
   Future<void> logout() async {
     showLoadingOverlay();
-    bool signedOut;
+    var sessionCleared = true;
     try {
       await SessionStorage.clear();
-      user.value = null;
-      signedOut = await _signOutIdentityProviders();
+    } catch (_) {
+      sessionCleared = false;
     } finally {
-      hideLoadingOverlay();
+      user.value = null;
     }
+    final signedOut = await _signOutIdentityProviders();
+    hideLoadingOverlay();
 
     Get.offAllNamed(AppRoutes.login);
-    if (!signedOut) {
+    if (!sessionCleared || !signedOut) {
       _error(
         'Logout Belum Lengkap',
-        'Gagal mengakhiri sesi Firebase atau Google.',
+        sessionCleared
+            ? 'Gagal mengakhiri sesi Firebase atau Google.'
+            : 'Penyimpanan sesi belum dapat dibersihkan.',
       );
     }
   }
@@ -396,6 +460,8 @@ class AuthController extends GetxController {
     nameC.dispose();
     registerEmailC.dispose();
     registerPassC.dispose();
+    registerCaptchaC.dispose();
+    registerOtpC.dispose();
 
     super.onClose();
   }

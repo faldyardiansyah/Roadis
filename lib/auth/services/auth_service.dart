@@ -5,9 +5,20 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:http/http.dart' as http;
 import 'package:roadis/core/api_config.dart';
+import 'package:roadis/core/backend_http.dart';
 
 import '../models/user_model.dart';
 import '../services/session_storage.dart';
+
+const otpRequestMessage =
+    'Jika alamat email memenuhi syarat, kode OTP akan dikirim.';
+
+const _invalidOtpMessage =
+    'Kode OTP salah, kedaluwarsa, atau sudah digunakan. Periksa kode atau minta kode baru.';
+const _invalidCaptchaMessage =
+    'Jawaban verifikasi keamanan salah atau kedaluwarsa. Isi soal yang baru.';
+const _otpRequestLimit = 'Terlalu banyak permintaan OTP. Coba lagi nanti.';
+const _otpAttemptLimit = 'Terlalu banyak percobaan OTP. Coba lagi nanti.';
 
 class AuthException implements Exception {
   final String message;
@@ -27,9 +38,11 @@ class AuthService {
 
   Future<({String captchaId, String question})> getCaptcha() async {
     try {
-      final res = await http
-          .get(Uri.parse('${ApiConfig.baseUrl}/captcha'), headers: _headers)
-          .timeout(const Duration(seconds: 15));
+      final res = await requestBackend(
+        'GET',
+        Uri.parse('${ApiConfig.baseUrl}/captcha'),
+        headers: _headers,
+      ).timeout(const Duration(seconds: 15));
 
       final body = jsonDecode(res.body) as Map<String, dynamic>;
       if (res.statusCode == 200) {
@@ -53,21 +66,82 @@ class AuthService {
     }
   }
 
+  Future<void> sendRegisterOtp({
+    required String email,
+    required String captchaId,
+    required String captchaAnswer,
+  }) async {
+    await _post(
+      '/register/send-otp',
+      {
+        'email': email,
+        'captcha_id': captchaId,
+        'captcha_answer': captchaAnswer,
+      },
+      expected: 200,
+      otpError: (status, _) => switch (status) {
+        400 => _invalidCaptchaMessage,
+        429 => _otpRequestLimit,
+        _ => 'Permintaan kode OTP gagal. Coba lagi nanti.',
+      },
+    );
+  }
+
+  Future<void> forgotPassword({required String email}) async {
+    await _post(
+      '/forgot-password',
+      {'email': email},
+      expected: 200,
+      otpError: (status, _) => status == 429
+          ? _otpRequestLimit
+          : 'Permintaan kode OTP gagal. Coba lagi nanti.',
+    );
+  }
+
+  Future<void> resetPassword({
+    required String email,
+    required String otp,
+    required String newPassword,
+  }) async {
+    await _post(
+      '/reset-password',
+      {'email': email, 'otp': otp, 'new_password': newPassword},
+      expected: 200,
+      otpError: (status, _) => switch (status) {
+        400 => _invalidOtpMessage,
+        429 => _otpAttemptLimit,
+        _ => 'Kata sandi gagal diatur ulang. Coba lagi nanti.',
+      },
+    );
+  }
+
   Future<String?> register({
     required String name,
     required String email,
     required String password,
+    required String otp,
     required String captchaId,
     required String captchaAnswer,
   }) async {
     try {
-      await _post('/register', {
-        'name': name,
-        'email': email,
-        'password': password,
-        'captcha_id': captchaId,
-        'captcha_answer': captchaAnswer,
-      }, expected: 201);
+      await _post(
+        '/register',
+        {
+          'name': name,
+          'email': email,
+          'password': password,
+          'otp': otp,
+          'captcha_id': captchaId,
+          'captcha_answer': captchaAnswer,
+        },
+        expected: 201,
+        otpError: (status, message) => switch (status) {
+          400 when message.startsWith('Kode OTP') => _invalidOtpMessage,
+          400 when message.contains('CAPTCHA') => _invalidCaptchaMessage,
+          429 => _otpAttemptLimit,
+          _ => 'Pendaftaran gagal. Periksa isian Anda atau coba lagi nanti.',
+        },
+      );
       return null;
     } on AuthException catch (e) {
       return e.message;
@@ -190,15 +264,14 @@ class AuthService {
     }
 
     try {
-      final res = await http
-          .get(
-            Uri.parse('${ApiConfig.baseUrl}/profile'),
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer $token',
-            },
-          )
-          .timeout(const Duration(seconds: 15));
+      final res = await requestBackend(
+        'GET',
+        Uri.parse('${ApiConfig.baseUrl}/profile'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      ).timeout(const Duration(seconds: 15));
 
       final body = jsonDecode(res.body) as Map<String, dynamic>;
 
@@ -231,16 +304,15 @@ class AuthService {
     }
 
     try {
-      final res = await http
-          .put(
-            Uri.parse('${ApiConfig.baseUrl}/profile'),
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer $token',
-            },
-            body: jsonEncode({'name': name}),
-          )
-          .timeout(const Duration(seconds: 15));
+      final res = await requestBackend(
+        'PUT',
+        Uri.parse('${ApiConfig.baseUrl}/profile'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({'name': name}),
+      ).timeout(const Duration(seconds: 15));
 
       final body = jsonDecode(res.body) as Map<String, dynamic>;
 
@@ -275,19 +347,18 @@ class AuthService {
     }
 
     try {
-      final res = await http
-          .put(
-            Uri.parse('${ApiConfig.baseUrl}/profile/password'),
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer $token',
-            },
-            body: jsonEncode({
-              'current_password': currentPassword,
-              'new_password': newPassword,
-            }),
-          )
-          .timeout(const Duration(seconds: 15));
+      final res = await requestBackend(
+        'PUT',
+        Uri.parse('${ApiConfig.baseUrl}/profile/password'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({
+          'current_password': currentPassword,
+          'new_password': newPassword,
+        }),
+      ).timeout(const Duration(seconds: 15));
 
       final body = jsonDecode(res.body) as Map<String, dynamic>;
 
@@ -315,17 +386,35 @@ class AuthService {
     String path,
     Map<String, dynamic> payload, {
     required int expected,
+    String Function(int status, String message)? otpError,
   }) async {
     try {
-      final res = await http
-          .post(
-            Uri.parse('${ApiConfig.baseUrl}$path'),
-            headers: _headers,
-            body: jsonEncode(payload),
-          )
-          .timeout(const Duration(seconds: 15));
+      final res = await requestBackend(
+        'POST',
+        Uri.parse('${ApiConfig.baseUrl}$path'),
+        headers: _headers,
+        body: jsonEncode(payload),
+      ).timeout(const Duration(seconds: 15));
 
-      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      if (otpError != null && res.statusCode != expected) {
+        String message = '';
+        try {
+          final data = jsonDecode(res.body);
+          if (data is Map<String, dynamic>) {
+            message = (data['message'] ?? data['error'])?.toString() ?? '';
+          }
+        } on FormatException {
+          // An intermediary can return a non-JSON response.
+        }
+        throw AuthException(otpError(res.statusCode, message));
+      }
+
+      final decoded = jsonDecode(res.body);
+      if (decoded is! Map<String, dynamic> ||
+          (otpError != null && decoded['status'] != 'success')) {
+        throw AuthException('Respons server tidak valid');
+      }
+      final body = decoded;
       if (res.statusCode == expected) return body;
       throw AuthException(body['error']?.toString() ?? 'Terjadi kesalahan');
     } on SocketException {

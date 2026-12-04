@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:roadis/auth/auth_validation.dart';
 import 'package:roadis/auth/controllers/auth_controller.dart';
+import 'package:roadis/auth/services/auth_service.dart' show otpRequestMessage;
 import 'package:roadis/utils/app_colors.dart';
 import 'package:roadis/utils/widgets/batik_patern.dart';
 
@@ -22,6 +24,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   void initState() {
     super.initState();
+    _c.clearRegisterOtp();
     _c.loadCaptcha();
   }
 
@@ -29,7 +32,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     final topInset = MediaQuery.of(context).padding.top;
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    final page = AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: AppColors.whiteColor,
@@ -196,6 +199,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             prefixIcon: Icons.alternate_email_rounded,
                             controller: _c.registerEmailC,
                             keyboardType: TextInputType.emailAddress,
+                            onChanged: _c.registerEmailChanged,
                           )
                           .animate()
                           .fadeIn(delay: 380.ms, duration: 500.ms)
@@ -361,8 +365,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                         fillColor: Colors.white,
                                         contentPadding:
                                             const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                        ),
+                                              horizontal: 12,
+                                            ),
                                         border: OutlineInputBorder(
                                           borderRadius: BorderRadius.circular(
                                             12,
@@ -479,6 +483,65 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             curve: Curves.easeOutCubic,
                           ),
 
+                      const SizedBox(height: 18),
+                      Obx(() {
+                        final requested = _c.registerOtpEmail.value.isNotEmpty;
+                        final busy = _c.isRegistrationBusy.value;
+                        final canSend =
+                            !busy &&
+                            !_c.isLoadingCaptcha.value &&
+                            _c.captchaId.value.isNotEmpty;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: canSend
+                                  ? () {
+                                      FocusScope.of(context).unfocus();
+                                      _c.sendRegisterOtp();
+                                    }
+                                  : null,
+                              icon: const Icon(Icons.mail_outline_rounded),
+                              label: Text(
+                                requested
+                                    ? 'Kirim Ulang OTP'
+                                    : 'Kirim OTP ke Email',
+                              ),
+                            ),
+                            if (requested) ...[
+                              const SizedBox(height: 8),
+                              Semantics(
+                                liveRegion: true,
+                                child: const Text(
+                                  '$otpRequestMessage Isi soal keamanan yang baru sebelum mendaftar.',
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              _buildInputField(
+                                label: 'Kode OTP',
+                                hintText: 'Masukkan 6 digit OTP',
+                                prefixIcon: Icons.pin_outlined,
+                                controller: _c.registerOtpC,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                  LengthLimitingTextInputFormatter(6),
+                                ],
+                                autofillHints: const [
+                                  AutofillHints.oneTimeCode,
+                                ],
+                              ),
+                            ],
+                            if (busy) ...[
+                              const SizedBox(height: 8),
+                              const LinearProgressIndicator(
+                                semanticsLabel: 'Memproses permintaan OTP',
+                              ),
+                            ],
+                          ],
+                        );
+                      }),
+
                       const SizedBox(height: 26),
 
                       // Tombol daftar
@@ -511,29 +574,48 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                             child: Material(
                               color: Colors.transparent,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(16),
-                                onTap: () => _c.register(_agreeTerms),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      'Daftar Sekarang',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white,
+                              child: Obx(() {
+                                final ready =
+                                    _c.registerOtpEmail.value.isNotEmpty &&
+                                    !_c.isRegistrationBusy.value &&
+                                    !_c.isLoadingCaptcha.value;
+                                return ValueListenableBuilder<TextEditingValue>(
+                                  valueListenable: _c.registerOtpC,
+                                  builder: (context, value, _) {
+                                    final enabled =
+                                        ready && isValidOtp(value.text);
+                                    return TextButton.icon(
+                                      onPressed: enabled
+                                          ? () {
+                                              FocusScope.of(context).unfocus();
+                                              _c.register(_agreeTerms);
+                                            }
+                                          : null,
+                                      iconAlignment: IconAlignment.end,
+                                      icon: const Icon(
+                                        Icons.arrow_forward_rounded,
+                                        size: 20,
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    const Icon(
-                                      Icons.arrow_forward_rounded,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
-                                  ],
-                                ),
-                              ),
+                                      label: Text(
+                                        'Daftar Sekarang',
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: Colors.white,
+                                        disabledForegroundColor: Colors.white54,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            16,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                );
+                              }),
                             ),
                           )
                           .animate()
@@ -662,6 +744,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
       ),
     );
+    return Obx(() {
+      final busy = _c.isRegistrationBusy.value;
+      return PopScope(
+        canPop: !busy,
+        child: AbsorbPointer(absorbing: busy, child: page),
+      );
+    });
   }
 
   Widget _buildInputField({
@@ -671,6 +760,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     required TextEditingController controller,
     TextInputType keyboardType = TextInputType.text,
     bool isPassword = false,
+    ValueChanged<String>? onChanged,
+    List<TextInputFormatter>? inputFormatters,
+    Iterable<String>? autofillHints,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -687,6 +779,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         TextField(
           controller: controller,
           keyboardType: keyboardType,
+          onChanged: onChanged,
+          inputFormatters: inputFormatters,
+          autofillHints: autofillHints,
           obscureText: isPassword ? !_isPasswordVisible : false,
           style: GoogleFonts.plusJakartaSans(
             fontSize: 14.5,

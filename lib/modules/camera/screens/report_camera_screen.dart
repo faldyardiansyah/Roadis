@@ -8,10 +8,10 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:http/http.dart' as http;
 
 import 'package:roadis/auth/services/session_storage.dart';
 import 'package:roadis/core/api_config.dart';
+import 'package:roadis/core/backend_http.dart';
 import 'package:roadis/core/detection/models/report_photo_analysis.dart';
 import 'package:roadis/core/detection/services/detection_service.dart';
 import 'package:roadis/core/detection/services/report_photo_analyzer.dart';
@@ -154,15 +154,14 @@ class _ReportCameraScreenState extends State<ReportCameraScreen>
     try {
       final token = SessionStorage.getToken();
 
-      final response = await http
-          .get(
-            Uri.parse('${ApiConfig.baseUrl}/warga/wilayah'),
-            headers: {
-              'Content-Type': 'application/json',
-              if (token != null) 'Authorization': 'Bearer $token',
-            },
-          )
-          .timeout(const Duration(seconds: 15));
+      final response = await requestBackend(
+        'GET',
+        Uri.parse('${ApiConfig.baseUrl}/warga/wilayah'),
+        headers: {
+          'Content-Type': 'application/json',
+          if (token != null) 'Authorization': 'Bearer $token',
+        },
+      ).timeout(const Duration(seconds: 15));
 
       if (response.statusCode != 200) {
         throw Exception('Gagal mengambil wilayah (${response.statusCode})');

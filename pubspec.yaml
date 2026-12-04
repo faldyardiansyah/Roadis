@@ -43,6 +43,9 @@ dependencies:
   awesome_snackbar_content: ^0.1.1
   http: ^1.6.0
   get_storage: ^2.1.1
+  flutter_secure_storage: ^11.2.0
+  path_provider: ^2.1.5
+  web: ^1.1.1
   geolocator: ^14.0.3
   camera: ^0.12.1
   image_picker: ^1.2.3

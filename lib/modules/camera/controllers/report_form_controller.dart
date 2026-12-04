@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:roadis/auth/services/session_storage.dart';
 import 'package:roadis/core/api_config.dart';
+import 'package:roadis/core/backend_http.dart';
 import 'package:roadis/core/detection/models/report_photo_analysis.dart';
 import 'package:roadis/core/laporan/models/wilayah_model.dart';
 
@@ -249,8 +250,7 @@ class ReportFormController extends GetxController {
         headers['Authorization'] = 'Bearer $token';
       }
 
-      final response = await http
-          .get(uri, headers: headers)
+      final response = await requestBackend('GET', uri, headers: headers)
           .timeout(const Duration(seconds: 30));
 
       if (seq != _roadCheckSeq) return;

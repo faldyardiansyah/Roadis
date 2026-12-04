@@ -18,7 +18,7 @@ class ProfileService {
     final token = SessionStorage.getToken();
     final uri = Uri.parse('${ApiConfig.baseUrl}/profile/photo');
 
-    final request = http.MultipartRequest('PUT', uri);
+    final request = http.MultipartRequest('PUT', uri)..followRedirects = false;
     if (token != null) {
       request.headers['Authorization'] = 'Bearer $token';
     }

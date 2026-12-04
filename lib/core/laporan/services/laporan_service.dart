@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:roadis/core/api_config.dart';
+import 'package:roadis/core/backend_http.dart';
 import 'package:roadis/auth/services/session_storage.dart';
 
 import '../models/laporan_model.dart';
@@ -64,15 +65,14 @@ class LaporanService {
     final token = SessionStorage.getToken();
 
     try {
-      final res = await http
-          .get(
-            Uri.parse('${ApiConfig.baseUrl}$path'),
-            headers: {
-              'Content-Type': 'application/json',
-              if (token != null) 'Authorization': 'Bearer $token',
-            },
-          )
-          .timeout(const Duration(seconds: 15));
+      final res = await requestBackend(
+        'GET',
+        Uri.parse('${ApiConfig.baseUrl}$path'),
+        headers: {
+          'Content-Type': 'application/json',
+          if (token != null) 'Authorization': 'Bearer $token',
+        },
+      ).timeout(const Duration(seconds: 15));
 
       final body = jsonDecode(res.body) as Map<String, dynamic>;
 

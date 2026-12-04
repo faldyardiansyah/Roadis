@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:roadis/core/api_config.dart';
+import 'package:roadis/core/backend_http.dart';
 import 'package:roadis/auth/services/session_storage.dart';
 
 class NotificationException implements Exception {
@@ -34,25 +35,11 @@ class NotificationService {
   ) async {
     try {
       final uri = Uri.parse('${ApiConfig.baseUrl}$path');
-      final headers = _headers();
-
-      late http.Response response;
-
-      if (method == 'GET') {
-        response = await http
-            .get(uri, headers: headers)
-            .timeout(const Duration(seconds: 15));
-      } else if (method == 'PUT') {
-        response = await http
-            .put(uri, headers: headers)
-            .timeout(const Duration(seconds: 15));
-      } else if (method == 'DELETE') {
-        response = await http
-            .delete(uri, headers: headers)
-            .timeout(const Duration(seconds: 15));
-      } else {
+      if (!const {'GET', 'PUT', 'DELETE'}.contains(method)) {
         throw NotificationException('Metode request tidak didukung');
       }
+      final response = await requestBackend(method, uri, headers: _headers())
+          .timeout(const Duration(seconds: 15));
 
       final decoded = response.body.isEmpty
           ? <String, dynamic>{}

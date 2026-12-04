@@ -8,6 +8,8 @@ import 'package:roadis/routes/app_routes.dart';
 import 'package:roadis/utils/app_colors.dart';
 import 'package:roadis/utils/widgets/batik_patern.dart';
 
+import 'forgot_password_screen.dart';
+
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -29,6 +31,23 @@ class _LoginScreenState extends State<LoginScreen> {
     await Get.toNamed(AppRoutes.register);
     if (!mounted) return;
     setState(() => _replay++);
+  }
+
+  Future<void> _goResetPassword() async {
+    final reset = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ForgotPasswordScreen(initialEmail: _c.loginEmailC.text),
+      ),
+    );
+    if (!mounted || reset != true) return;
+    _c.loginPassC.clear();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Kata sandi berhasil diatur ulang. Silakan masuk kembali.',
+        ),
+      ),
+    );
   }
 
   /// Animasi masuk berurutan. Key berubah saat _replay naik,
@@ -218,7 +237,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         ),
                                         const Spacer(),
                                         TextButton(
-                                          onPressed: () {},
+                                          onPressed: _goResetPassword,
                                           style: TextButton.styleFrom(
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 4,
