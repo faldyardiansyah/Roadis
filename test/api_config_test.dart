@@ -4,7 +4,7 @@ import 'package:http/testing.dart';
 import 'package:roadis/auth/services/auth_service.dart';
 import 'package:roadis/core/api_config.dart';
 
-const _debugLan = 'http://192.168.32.1:8080/api';
+const _debugLan = 'http://192.168.1.3:8080/api';
 const _https = 'https://backend.example.invalid/api';
 
 Matcher _configurationError(String message) => throwsA(

@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lottie/lottie.dart';
+import 'package:roadis/modules/notification/services/local_notification_service.dart';
 import 'package:roadis/utils/app_colors.dart';
 import 'package:roadis/utils/widgets/batik_patern.dart';
 
@@ -18,6 +19,20 @@ class ReportSuccessScreen extends StatefulWidget {
 
 class _ReportSuccessScreenState extends State<ReportSuccessScreen> {
   bool _playedHaptic = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final id =
+        widget.report['id']?.toString() ??
+        widget.report['ID']?.toString() ??
+        '-';
+    final judul =
+        widget.report['tipe_kerusakan']?.toString().trim().isNotEmpty == true
+            ? widget.report['tipe_kerusakan'].toString()
+            : (widget.report['judul']?.toString() ?? 'Laporan kerusakan jalan');
+    LocalNotificationService.notifyReportSent(reportId: id, title: judul);
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:roadis/auth/services/session_storage.dart';
 import 'package:roadis/modules/notification/services/notification_service.dart';
 import 'package:roadis/modules/notification/services/local_notification_service.dart';
@@ -88,10 +89,19 @@ class NotificationPollingService with WidgetsBindingObserver {
 
         _knownIds.add(id);
 
+        final box = GetStorage();
+        final semuaAktif = box.read('notif_semua') ?? true;
+        if (!semuaAktif) continue;
+
+        final suaraAktif = box.read('notif_suara') ?? true;
+        final getarAktif = box.read('notif_getaran') ?? true;
+
         await LocalNotificationService.showNotification(
           id: id,
           title: '${item['judul'] ?? 'ROADIS'}',
           body: '${item['pesan'] ?? ''}',
+          playSound: suaraAktif,
+          enableVibration: getarAktif,
         );
       }
     } catch (e) {

@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 class ApiConfig {
-  static const _debugLanUrl = 'http://192.168.32.1:8080/api';
+  static const _debugLanUrl = 'http://192.168.1.3:8080/api';
   static const _definedUrl = bool.hasEnvironment('API_BASE_URL')
       ? String.fromEnvironment('API_BASE_URL')
       : null;
