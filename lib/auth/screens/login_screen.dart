@@ -1,3 +1,4 @@
+import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -7,6 +8,7 @@ import 'package:roadis/auth/controllers/auth_controller.dart';
 import 'package:roadis/routes/app_routes.dart';
 import 'package:roadis/utils/app_colors.dart';
 import 'package:roadis/utils/widgets/batik_patern.dart';
+import 'package:roadis/utils/widgets/show_snackbar.dart';
 
 import 'forgot_password_screen.dart';
 
@@ -41,12 +43,10 @@ class _LoginScreenState extends State<LoginScreen> {
     );
     if (!mounted || reset != true) return;
     _c.loginPassC.clear();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Kata sandi berhasil diatur ulang. Silakan masuk kembali.',
-        ),
-      ),
+    showAwesomeSnackbar(
+      title: 'Berhasil',
+      message: 'Kata sandi berhasil diatur ulang. Silakan masuk kembali.',
+      contentType: ContentType.success,
     );
   }
 

@@ -492,31 +492,84 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             !_c.isLoadingCaptcha.value &&
                             _c.captchaId.value.isNotEmpty;
                         return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            OutlinedButton.icon(
-                              onPressed: canSend
-                                  ? () {
-                                      FocusScope.of(context).unfocus();
-                                      _c.sendRegisterOtp();
-                                    }
-                                  : null,
-                              icon: const Icon(Icons.mail_outline_rounded),
-                              label: Text(
-                                requested
-                                    ? 'Kirim Ulang OTP'
-                                    : 'Kirim OTP ke Email',
+                            SizedBox(
+                              height: 48,
+                              child: OutlinedButton.icon(
+                                onPressed: canSend
+                                    ? () {
+                                        FocusScope.of(context).unfocus();
+                                        _c.sendRegisterOtp();
+                                      }
+                                    : null,
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.primaryColor,
+                                  side: BorderSide(
+                                    color: canSend
+                                        ? AppColors.primaryColor
+                                        : Colors.grey.shade300,
+                                    width: 1.4,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                icon: const Icon(
+                                  Icons.mail_outline_rounded,
+                                  size: 19,
+                                ),
+                                label: Text(
+                                  requested
+                                      ? 'Kirim Ulang OTP'
+                                      : 'Kirim OTP ke Email',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
                             ),
                             if (requested) ...[
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 14),
                               Semantics(
                                 liveRegion: true,
-                                child: const Text(
-                                  '$otpRequestMessage Isi soal keamanan yang baru sebelum mendaftar.',
+                                child: Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.lightIceBlue,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: AppColors.primaryColor
+                                          .withOpacity(0.25),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Icon(
+                                        Icons.mark_email_read_rounded,
+                                        color: AppColors.primaryColor,
+                                        size: 20,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          '$otpRequestMessage Isi soal keamanan yang baru sebelum mendaftar.',
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 12.8,
+                                            height: 1.45,
+                                            fontWeight: FontWeight.w500,
+                                            color: AppColors.darkBlue,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 16),
                               _buildInputField(
                                 label: 'Kode OTP',
                                 hintText: 'Masukkan 6 digit OTP',
@@ -533,9 +586,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               ),
                             ],
                             if (busy) ...[
-                              const SizedBox(height: 8),
-                              const LinearProgressIndicator(
-                                semanticsLabel: 'Memproses permintaan OTP',
+                              const SizedBox(height: 12),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(999),
+                                child: const LinearProgressIndicator(
+                                  minHeight: 4,
+                                  color: AppColors.primaryColor,
+                                  backgroundColor: Color(0xFFE2E8F0),
+                                  semanticsLabel: 'Memproses permintaan OTP',
+                                ),
                               ),
                             ],
                           ],
@@ -847,4 +906,5 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ],
     );
   }
+
 }

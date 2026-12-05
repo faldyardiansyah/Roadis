@@ -448,7 +448,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Widget _buildHeader() {
     String adminTitle = 'Layanan Admin';
-    String adminSubtitle = 'Laporan #JK-${widget.laporanId}';
+    String adminSubtitle = 'Laporan #RD-${widget.laporanId}';
 
     // Cari tahu nama admin spesifik dari pesan balasan yang sudah masuk (jika ada)
     String? namaAdminDariPesan;
@@ -481,20 +481,20 @@ class _ChatScreenState extends State<ChatScreen> {
         adminTitle = wilayah.isNotEmpty
             ? 'Admin Desa $wilayah'
             : 'Admin Pemdes';
-        adminSubtitle = 'Pemerintah Desa • #JK-${widget.laporanId}';
+        adminSubtitle = 'Pemerintah Desa • #RD-${widget.laporanId}';
       } else if (jj == 'kabupaten' ||
           kw.contains('kabupaten') ||
           kw.contains('pu')) {
         adminTitle = 'Admin Dinas PU Kab. Indramayu';
-        adminSubtitle = 'DPUPR Indramayu • #JK-${widget.laporanId}';
+        adminSubtitle = 'DPUPR Indramayu • #RD-${widget.laporanId}';
       } else if (jj == 'provinsi' || kw.contains('provinsi')) {
         adminTitle = 'Admin Dinas PU / Provinsi';
-        adminSubtitle = 'Koordinasi Wilayah • #JK-${widget.laporanId}';
+        adminSubtitle = 'Koordinasi Wilayah • #RD-${widget.laporanId}';
       } else if (jj == 'nasional' ||
           kw.contains('nasional') ||
           kw.contains('pusat')) {
         adminTitle = 'Admin Dinas PU / Nasional';
-        adminSubtitle = 'Pusat & Kabupaten • #JK-${widget.laporanId}';
+        adminSubtitle = 'Pusat & Kabupaten • #RD-${widget.laporanId}';
       }
     }
 
