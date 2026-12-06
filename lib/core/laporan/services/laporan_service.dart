@@ -31,6 +31,15 @@ class LaporanService {
     return MapMarkerModel.parseList(body['data']);
   }
 
+  Future<LaporanModel> getPublicDetail(int id) async {
+    final body = await _get('/warga/laporan/peta/$id');
+    final data = body['data'];
+    if (data is! Map<String, dynamic>) {
+      throw LaporanException('Detail laporan tidak ditemukan');
+    }
+    return LaporanModel.fromJson(data);
+  }
+
   Future<List<WilayahModel>> getWilayah() async {
     final body = await _get('/warga/wilayah');
 

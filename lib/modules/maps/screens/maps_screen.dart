@@ -8,6 +8,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:roadis/core/laporan/models/laporan_model.dart';
 import 'package:roadis/core/laporan/models/map_marker_model.dart';
+import 'package:roadis/core/laporan/services/laporan_service.dart';
+import 'package:roadis/modules/history/screens/detail_laporan_screen.dart';
 import 'package:roadis/utils/app_colors.dart';
 import 'package:roadis/utils/location_service.dart';
 import 'package:roadis/utils/widgets/show_snackbar.dart';
@@ -991,15 +993,59 @@ class _UserDot extends StatelessWidget {
   }
 }
 
-class _DetailCard extends StatelessWidget {
+class _DetailCard extends StatefulWidget {
   final MapMarkerModel laporan;
   final VoidCallback onClose;
 
   const _DetailCard({super.key, required this.laporan, required this.onClose});
 
+  @override
+  State<_DetailCard> createState() => _DetailCardState();
+}
+
+class _DetailCardState extends State<_DetailCard> {
+  static final Map<int, LaporanModel> _detailCache = {};
+  final _service = LaporanService();
+
+  LaporanModel? _detail;
+  bool _openingDetail = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDetail();
+  }
+
+  @override
+  void didUpdateWidget(covariant _DetailCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.laporan.id != widget.laporan.id) {
+      _loadDetail();
+    }
+  }
+
+  Future<void> _loadDetail() async {
+    final id = widget.laporan.id;
+    final cached = _detailCache[id];
+    if (cached != null) {
+      if (mounted) setState(() => _detail = cached);
+      return;
+    }
+    if (mounted) setState(() => _detail = null);
+    try {
+      final fetched = await _service.getPublicDetail(id);
+      _detailCache[id] = fetched;
+      if (mounted && widget.laporan.id == id) {
+        setState(() => _detail = fetched);
+      }
+    } catch (_) {
+      // Tetap tampilkan marker card walau foto/detail gagal dimuat.
+    }
+  }
+
   Future<void> _openNavigation() async {
-    final lat = laporan.latitude;
-    final lng = laporan.longitude;
+    final lat = widget.laporan.latitude;
+    final lng = widget.laporan.longitude;
 
     final uri = Uri.parse(
       'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng',
@@ -1013,17 +1059,49 @@ class _DetailCard extends StatelessWidget {
     }
   }
 
-  void _showFail() {
+  void _showFail([String message = 'Gagal membuka rute Google Maps.']) {
     showAwesomeSnackbar(
       title: 'Terjadi Kesalahan',
-      message: 'Gagal membuka rute Google Maps.',
+      message: message,
       contentType: ContentType.failure,
+    );
+  }
+
+  Future<void> _openDetail() async {
+    if (_openingDetail) return;
+    HapticFeedback.lightImpact();
+
+    final id = widget.laporan.id;
+    var detail = _detail ?? _detailCache[id];
+    if (detail == null) {
+      setState(() => _openingDetail = true);
+      try {
+        detail = await _service.getPublicDetail(id);
+        _detailCache[id] = detail;
+      } catch (e) {
+        if (mounted) {
+          _showFail(e.toString().replaceFirst('Exception: ', ''));
+        }
+        if (mounted) setState(() => _openingDetail = false);
+        return;
+      }
+      if (mounted) setState(() => _openingDetail = false);
+    }
+
+    if (!mounted) return;
+    Get.to(
+      () => DetailLaporanScreen(laporan: detail!, allowChat: false),
+      transition: Transition.rightToLeft,
+      duration: const Duration(milliseconds: 280),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final laporan = widget.laporan;
     final color = laporan.status.statusColor;
+    final photoUrl = _detail?.image.trim() ?? '';
+    final hasPhoto = photoUrl.isNotEmpty;
 
     return Container(
       decoration: BoxDecoration(
@@ -1045,7 +1123,19 @@ class _DetailCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _MarkerIcon(color: color),
+                if (hasPhoto)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.network(
+                      photoUrl,
+                      width: 64,
+                      height: 64,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => _MarkerIcon(color: color),
+                    ),
+                  )
+                else
+                  _MarkerIcon(color: color),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -1106,7 +1196,7 @@ class _DetailCard extends StatelessWidget {
                           ),
                           const Spacer(),
                           GestureDetector(
-                            onTap: onClose,
+                            onTap: widget.onClose,
                             child: Container(
                               width: 26,
                               height: 26,
@@ -1190,6 +1280,44 @@ class _DetailCard extends StatelessWidget {
                           color: AppColors.primaryColor.withOpacity(0.35),
                         ),
                         backgroundColor: AppColors.primaryColor.withOpacity(0.04),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: SizedBox(
+                    height: 44,
+                    child: ElevatedButton.icon(
+                      onPressed: _openingDetail ? null : _openDetail,
+                      icon: _openingDetail
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.visibility_rounded,
+                              size: 15,
+                              color: Colors.white,
+                            ),
+                      label: Text(
+                        'Lihat Detail',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryColor,
+                        elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),

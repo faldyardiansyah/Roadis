@@ -12,8 +12,13 @@ import 'package:roadis/utils/widgets/batik_patern.dart';
 
 class DetailLaporanScreen extends StatefulWidget {
   final LaporanModel laporan;
+  final bool allowChat;
 
-  const DetailLaporanScreen({super.key, required this.laporan});
+  const DetailLaporanScreen({
+    super.key,
+    required this.laporan,
+    this.allowChat = true,
+  });
 
   @override
   State<DetailLaporanScreen> createState() => _DetailLaporanScreenState();
@@ -1453,36 +1458,38 @@ class _DetailLaporanScreenState extends State<DetailLaporanScreen> {
                 ),
               ),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              flex: 3,
-              child: SizedBox(
-                height: 48,
-                child: ElevatedButton.icon(
-                  onPressed: _c.openChatScreen,
-                  icon: const Icon(
-                    Icons.chat_bubble_rounded,
-                    size: 17,
-                    color: Colors.white,
-                  ),
-                  label: Text(
-                    'Chat Petugas Admin',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
+            if (widget.allowChat) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 3,
+                child: SizedBox(
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: _c.openChatScreen,
+                    icon: const Icon(
+                      Icons.chat_bubble_rounded,
+                      size: 17,
                       color: Colors.white,
                     ),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryColor,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                    label: Text(
+                      'Chat Petugas Admin',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaryColor,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
