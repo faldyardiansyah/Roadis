@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -18,6 +19,7 @@ import 'package:roadis/core/laporan/models/wilayah_model.dart';
 class ReportFormController extends GetxController {
   late ReportPhotoAnalysis _photoAnalysis;
   ReportPhotoAnalysis get photoAnalysis => _photoAnalysis;
+  Uint8List? Function()? _getFallbackPhotoBytes;
   String? _suggestedType;
   String _suggestedTitle = '';
   String _suggestedDescription = '';
@@ -76,8 +78,10 @@ class ReportFormController extends GetxController {
     required ReportPhotoAnalysis photoAnalysis,
     required Position? position,
     required List<WilayahModel> wilayahList,
+    Uint8List? Function()? getFallbackPhotoBytes,
   }) {
     this.wilayahList = wilayahList;
+    _getFallbackPhotoBytes = getFallbackPhotoBytes;
 
     final gps = position == null
         ? null
@@ -405,8 +409,11 @@ class ReportFormController extends GetxController {
     try {
       final analysis = photoAnalysis;
       final image = analysis.image;
-      if (await image.length() == 0) {
-        throw Exception('Foto laporan kosong. Silakan ambil foto kembali.');
+      final imageFile = File(image.path);
+      final fallbackBytes = _getFallbackPhotoBytes?.call();
+      final hasFile = imageFile.existsSync() && await imageFile.length() > 0;
+      if (!hasFile && (fallbackBytes == null || fallbackBytes.isEmpty)) {
+        throw Exception('Foto laporan kosong atau tidak ditemukan. Silakan ambil foto kembali.');
       }
       final uri = Uri.parse('${ApiConfig.baseUrl}/warga/laporan');
 
@@ -432,7 +439,17 @@ class ReportFormController extends GetxController {
         ...analysis.multipartFields(),
       });
 
-      request.files.add(await http.MultipartFile.fromPath('foto', image.path));
+      if (hasFile) {
+        request.files.add(await http.MultipartFile.fromPath('foto', image.path));
+      } else {
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'foto',
+            fallbackBytes!,
+            filename: image.name.isNotEmpty ? image.name : 'laporan.jpg',
+          ),
+        );
+      }
 
       final response = await request
           .send()

@@ -19,16 +19,19 @@ class ReportPhotoAnalyzer {
 
   factory ReportPhotoAnalyzer.forReport(XFile original, DetectionService yolo) {
     Future<Uint8List>? photoBytes;
+    late final ReportPhotoAnalyzer analyzer;
     Future<Uint8List> readPhoto() async {
       try {
-        return await (photoBytes ??= original.readAsBytes());
+        final bytes = await (photoBytes ??= original.readAsBytes());
+        analyzer._cachedOriginalBytes = bytes;
+        return bytes;
       } catch (_) {
         photoBytes = null;
         rethrow;
       }
     }
 
-    return ReportPhotoAnalyzer(
+    analyzer = ReportPhotoAnalyzer(
       original: original,
       detectYolo: () async {
         await yolo.loadModel();
@@ -61,6 +64,7 @@ class ReportPhotoAnalyzer {
         return ReportEngineResult(model: result.aiModel, detections: [result]);
       },
     );
+    return analyzer;
   }
 
   static const _maxUploadPhotoBytes = 5 * 1024 * 1024;
@@ -68,6 +72,9 @@ class ReportPhotoAnalyzer {
   final XFile original;
   final Map<ReportAiEngine, Future<ReportEngineResult> Function()> _engines;
   final _requests = <ReportAiEngine, Future<ReportEngineResult>>{};
+  Uint8List? _cachedOriginalBytes;
+
+  Uint8List? get cachedOriginalBytes => _cachedOriginalBytes;
 
   Future<ReportPhotoAnalysis> analyze(
     ReportAiEngine requested, {

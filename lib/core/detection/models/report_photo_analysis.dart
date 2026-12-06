@@ -72,6 +72,31 @@ class ReportPhotoAnalysis {
         : null;
   }
 
+  /// Estimasi tingkat keparahan untuk ditampilkan di UI (Groq atau heuristik YOLO).
+  String? get displaySeverityEstimate {
+    final groqEstimate = severityEstimate;
+    if (groqEstimate != null) return groqEstimate;
+
+    final detection = primary;
+    if (detection == null || !detection.hasDamage) return null;
+
+    final damageCount =
+        result?.detections.where((d) => d.hasDamage).length ?? 1;
+    final cls = detection.className;
+    final conf = detection.confidence;
+
+    if (cls == 'pothole' || cls == 'alligator cracking' || cls == 'rutting') {
+      if (conf >= 0.80 || damageCount >= 2) return 'berat';
+      return 'sedang';
+    }
+    if (cls == 'patching') {
+      return damageCount >= 3 ? 'sedang' : 'ringan';
+    }
+    if (conf >= 0.85 && damageCount >= 2) return 'berat';
+    if (conf >= 0.65) return 'sedang';
+    return 'ringan';
+  }
+
   Map<String, String> multipartFields() {
     final requested = requestedEngine;
     if (requested == null) return {};

@@ -304,25 +304,51 @@ class ProfileScreen extends StatelessWidget {
                                     ),
                                   ],
                                 ),
-                                child: CircleAvatar(
-                                  radius: 42,
-                                  backgroundColor: Colors.white,
-                                  backgroundImage:
-                                      (fotoUrl != null && fotoUrl.isNotEmpty)
-                                      ? NetworkImage(fotoUrl)
-                                      : null,
-                                  child: (fotoUrl == null || fotoUrl.isEmpty)
-                                      ? Text(
-                                          nama.trim().isNotEmpty
-                                              ? nama.trim()[0].toUpperCase()
-                                              : 'W',
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 30,
-                                            fontWeight: FontWeight.w800,
-                                            color: AppColors.primaryColor,
-                                          ),
-                                        )
-                                      : null,
+                                child: Builder(
+                                  builder: (_) {
+                                    final cleanUrl = fotoUrl?.trim() ?? '';
+                                    final hasPhoto =
+                                        cleanUrl.isNotEmpty &&
+                                        cleanUrl.toLowerCase() != 'null';
+                                    final inisial = nama.trim().isNotEmpty
+                                        ? nama.trim()[0].toUpperCase()
+                                        : 'W';
+
+                                    Widget buildInitial() => Container(
+                                      width: 84,
+                                      height: 84,
+                                      alignment: Alignment.center,
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFFE0F2FE),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Text(
+                                        inisial,
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 32,
+                                          fontWeight: FontWeight.w800,
+                                          color: AppColors.primaryColor,
+                                        ),
+                                      ),
+                                    );
+
+                                    if (!hasPhoto) {
+                                      return buildInitial();
+                                    }
+
+                                    return ClipOval(
+                                      child: SizedBox(
+                                        width: 84,
+                                        height: 84,
+                                        child: Image.network(
+                                          cleanUrl,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              buildInitial(),
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
                               ),
                               if (c.isUploadingPhoto.value)

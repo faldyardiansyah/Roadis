@@ -103,6 +103,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
       photoAnalysis: widget.photoAnalysis,
       position: widget.position,
       wilayahList: widget.wilayahList,
+      getFallbackPhotoBytes: () => widget.analyzer.cachedOriginalBytes,
     );
   }
 
@@ -131,6 +132,55 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
     }
   }
 
+  ImageProvider _currentImageProvider() {
+    final path = _controller.photoAnalysis.image.path;
+    final file = File(path);
+    if (file.existsSync()) {
+      return FileImage(file);
+    }
+    final cached = widget.analyzer.cachedOriginalBytes;
+    if (cached != null) {
+      return MemoryImage(cached);
+    }
+    return FileImage(file);
+  }
+
+  Widget _buildPhotoImage({required double height}) {
+    final path = _controller.photoAnalysis.image.path;
+    final file = File(path);
+    final cached = widget.analyzer.cachedOriginalBytes;
+
+    Widget fallbackWidget() {
+      if (cached != null) {
+        return Image.memory(
+          cached,
+          width: double.infinity,
+          height: height,
+          fit: BoxFit.cover,
+        );
+      }
+      return Container(
+        height: height,
+        color: _line,
+        alignment: Alignment.center,
+        child: const Icon(Icons.image_not_supported_outlined, size: 38),
+      );
+    }
+
+    if (!file.existsSync()) {
+      return fallbackWidget();
+    }
+
+    return Image.file(
+      file,
+      key: ValueKey(path),
+      width: double.infinity,
+      height: height,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => fallbackWidget(),
+    );
+  }
+
   void _showPhotoPreview() {
     showDialog(
       context: context,
@@ -143,9 +193,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
             children: [
               Positioned.fill(
                 child: PhotoView(
-                  imageProvider: FileImage(
-                    File(_controller.photoAnalysis.image.path),
-                  ),
+                  imageProvider: _currentImageProvider(),
                   backgroundDecoration: const BoxDecoration(
                     color: Colors.black,
                   ),
@@ -651,19 +699,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
         children: [
           GestureDetector(
             onTap: _showPhotoPreview,
-            child: Image.file(
-              File(_controller.photoAnalysis.image.path),
-              key: ValueKey(_controller.photoAnalysis.image.path),
-              width: double.infinity,
-              height: 225,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                height: 225,
-                color: _line,
-                alignment: Alignment.center,
-                child: const Icon(Icons.image_not_supported_outlined, size: 38),
-              ),
-            ),
+            child: _buildPhotoImage(height: 225),
           ),
           Positioned(
             top: 12,
@@ -730,10 +766,22 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
     );
   }
 
+  Color _severityColor(String severity) {
+    switch (severity.toLowerCase().trim()) {
+      case 'berat':
+        return const Color(0xFFDC2626);
+      case 'sedang':
+        return _warn;
+      case 'ringan':
+      default:
+        return _ok;
+    }
+  }
+
   Widget _buildDetectionCard() {
     final analysis = _controller.photoAnalysis;
     final d = analysis.primary;
-    final estimate = analysis.severityEstimate;
+    final estimate = analysis.displaySeverityEstimate;
     final confidence = d?.confidence ?? 0.0;
     final strong = confidence >= 0.8;
     final barColor = strong ? _ok : _warn;
@@ -840,16 +888,50 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
                         const SizedBox(height: 4),
                         Text('Jenis kerusakan terdeteksi', style: _body),
                         const SizedBox(height: 6),
-                        Text(
-                          estimate == null
-                              ? 'Estimasi keparahan AI belum tersedia'
-                              : 'Estimasi keparahan AI: ${estimate.severityLabel}',
-                          style: _text(
-                            10.5,
-                            weight: FontWeight.w700,
-                            color: _muted,
+                        if (estimate == null)
+                          Text(
+                            'Estimasi keparahan AI belum tersedia',
+                            style: _text(
+                              10.5,
+                              weight: FontWeight.w700,
+                              color: _muted,
+                            ),
+                          )
+                        else
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _severityColor(estimate)
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: _severityColor(estimate)
+                                    .withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.speed_rounded,
+                                  size: 13,
+                                  color: _severityColor(estimate),
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  'Keparahan: ${estimate.severityLabel}',
+                                  style: _text(
+                                    11,
+                                    weight: FontWeight.w800,
+                                    color: _severityColor(estimate),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),

@@ -139,24 +139,43 @@ class _HomeHeaderState extends State<HomeHeader> {
     return Obx(() {
       final user = authC.user.value;
       final nama = user?.nama ?? 'Warga';
-      final fotoUrl = user?.profilPhoto;
-      final hasPhoto = fotoUrl != null && fotoUrl.isNotEmpty;
+      final fotoUrl = user?.profilPhoto?.trim() ?? '';
+      final hasPhoto =
+          fotoUrl.isNotEmpty && fotoUrl.toLowerCase() != 'null';
       final inisial = nama.trim().isEmpty ? 'W' : nama.trim()[0].toUpperCase();
 
-      return CircleAvatar(
-        radius: 23,
-        backgroundColor: Colors.white,
-        backgroundImage: hasPhoto ? NetworkImage(fotoUrl) : null,
-        child: hasPhoto
-            ? null
-            : Text(
-                inisial,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primaryColor,
-                ),
-              ),
+      Widget buildInitial() => Container(
+        width: 46,
+        height: 46,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          color: Color(0xFFE0F2FE),
+          shape: BoxShape.circle,
+        ),
+        child: Text(
+          inisial,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 19,
+            fontWeight: FontWeight.w800,
+            color: AppColors.primaryColor,
+          ),
+        ),
+      );
+
+      if (!hasPhoto) {
+        return buildInitial();
+      }
+
+      return ClipOval(
+        child: SizedBox(
+          width: 46,
+          height: 46,
+          child: Image.network(
+            fotoUrl,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => buildInitial(),
+          ),
+        ),
       );
     });
   }

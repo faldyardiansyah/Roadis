@@ -722,7 +722,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   borderRadius: BorderRadius.circular(16),
                                 ),
                               ),
-                              onPressed: () {},
+                              onPressed: () => _c.signInWithGoogle(),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
