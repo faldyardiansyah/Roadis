@@ -667,7 +667,7 @@ class ProfileScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                'v2.1.0',
+                'v${const String.fromEnvironment('APP_VERSION', defaultValue: '1.0.0').replaceFirst(RegExp(r'^v'), '')}',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,

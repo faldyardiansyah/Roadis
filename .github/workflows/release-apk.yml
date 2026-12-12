@@ -54,10 +54,31 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Restore debug keystore if provided
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            mkdir -p ~/.android
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+          fi
+
+      - name: Determine Release Tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "name=${{ github.event.inputs.release_tag }}" >> "$GITHUB_OUTPUT"
+          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=v1.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build APK
         id: build
         env:
           API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          TAG: ${{ steps.tag.outputs.name }}
         run: |
           MODE="${{ github.event.inputs.build_mode || 'auto' }}"
           if [ "$MODE" = "auto" ]; then
@@ -73,24 +94,14 @@ jobs:
             exit 1
           fi
 
+          APP_VERSION="${TAG#v}"
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
           if [ "$MODE" = "debug" ]; then
-            flutter build apk --debug --dart-define=API_BASE_URL="$API_BASE_URL"
+            flutter build apk --debug --build-name="$APP_VERSION" --build-number="${{ github.run_number }}" --dart-define=API_BASE_URL="$API_BASE_URL" --dart-define=APP_VERSION="$APP_VERSION"
             cp build/app/outputs/flutter-apk/app-debug.apk roadis-mobile.apk
           else
-            flutter build apk --release --split-per-abi --dart-define=API_BASE_URL="$API_BASE_URL"
+            flutter build apk --release --split-per-abi --build-name="$APP_VERSION" --build-number="${{ github.run_number }}" --dart-define=API_BASE_URL="$API_BASE_URL" --dart-define=APP_VERSION="$APP_VERSION"
             cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk roadis-mobile.apk
-          fi
-
-      - name: Determine Release Tag
-        id: tag
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "name=${{ github.event.inputs.release_tag }}" >> "$GITHUB_OUTPUT"
-          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          else
-            echo "name=v1.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Publish to GitHub Releases
