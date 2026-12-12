@@ -7,3 +7,4 @@
 -keep class io.flutter.plugins.** { *; }
 -keep class org.tensorflow.lite.** { *; }
 -dontwarn org.tensorflow.lite.**
+-dontwarn com.google.android.play.core.**
