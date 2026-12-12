@@ -78,8 +78,8 @@ jobs:
             flutter build apk --debug --dart-define=API_BASE_URL="$API_BASE_URL"
             cp build/app/outputs/flutter-apk/app-debug.apk roadis-mobile.apk
           else
-            flutter build apk --release --dart-define=API_BASE_URL="$API_BASE_URL"
-            cp build/app/outputs/flutter-apk/app-release.apk roadis-mobile.apk
+            flutter build apk --release --split-per-abi --dart-define=API_BASE_URL="$API_BASE_URL"
+            cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk roadis-mobile.apk
           fi
 
       - name: Determine Release Tag
