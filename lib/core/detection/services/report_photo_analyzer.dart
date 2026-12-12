@@ -42,6 +42,7 @@ class ReportPhotoAnalyzer {
           try {
             final annotated = yolo.drawDetections(bytes, detections);
             if (annotated.length <= _maxUploadPhotoBytes) {
+              analyzer._cachedAnnotatedBytes = annotated;
               final file = File('${original.path}_det.jpg');
               await file.writeAsBytes(annotated);
               annotatedPhoto = XFile(file.path);
@@ -73,8 +74,19 @@ class ReportPhotoAnalyzer {
   final Map<ReportAiEngine, Future<ReportEngineResult> Function()> _engines;
   final _requests = <ReportAiEngine, Future<ReportEngineResult>>{};
   Uint8List? _cachedOriginalBytes;
+  Uint8List? _cachedAnnotatedBytes;
 
   Uint8List? get cachedOriginalBytes => _cachedOriginalBytes;
+  Uint8List? get cachedAnnotatedBytes => _cachedAnnotatedBytes;
+
+  Uint8List? cachedBytesFor(ReportPhotoAnalysis analysis) {
+    if (analysis.provider == ReportAiEngine.yolo &&
+        analysis.result?.annotatedPhoto != null &&
+        _cachedAnnotatedBytes != null) {
+      return _cachedAnnotatedBytes;
+    }
+    return _cachedOriginalBytes;
+  }
 
   Future<ReportPhotoAnalysis> analyze(
     ReportAiEngine requested, {

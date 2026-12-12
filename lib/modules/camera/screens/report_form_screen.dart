@@ -103,7 +103,8 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
       photoAnalysis: widget.photoAnalysis,
       position: widget.position,
       wilayahList: widget.wilayahList,
-      getFallbackPhotoBytes: () => widget.analyzer.cachedOriginalBytes,
+      getFallbackPhotoBytes: () =>
+          widget.analyzer.cachedBytesFor(_controller.photoAnalysis),
     );
   }
 
@@ -138,7 +139,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
     if (file.existsSync()) {
       return FileImage(file);
     }
-    final cached = widget.analyzer.cachedOriginalBytes;
+    final cached = widget.analyzer.cachedBytesFor(_controller.photoAnalysis);
     if (cached != null) {
       return MemoryImage(cached);
     }
@@ -148,7 +149,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
   Widget _buildPhotoImage({required double height}) {
     final path = _controller.photoAnalysis.image.path;
     final file = File(path);
-    final cached = widget.analyzer.cachedOriginalBytes;
+    final cached = widget.analyzer.cachedBytesFor(_controller.photoAnalysis);
 
     Widget fallbackWidget() {
       if (cached != null) {
