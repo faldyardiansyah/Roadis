@@ -5,6 +5,8 @@ import 'package:get_storage/get_storage.dart';
 import 'package:roadis/auth/services/session_storage.dart';
 import 'package:roadis/core/api_config.dart';
 
+import 'firebase_options.dart';
+
 import 'routes/app_routes.dart';
 import 'routes/app_pages.dart';
 
@@ -15,6 +17,7 @@ import 'package:roadis/modules/notification/services/notification_polling_servic
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+<<<<<<< HEAD
   if (!await SessionStorage.initialize()) {
     _showStartupError(
       'Penyimpanan Sesi ROADIS',
@@ -27,6 +30,13 @@ Future<void> main() async {
     _showStartupError('Konfigurasi Backend ROADIS', configurationError);
     return;
   }
+=======
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  await dotenv.load(fileName: '.env');
+>>>>>>> 67c0f2f (Update google-services.json dengan SHA-1 release dan tambah firebase_options.dart)
 
   await GetStorage.init();
   await Firebase.initializeApp();

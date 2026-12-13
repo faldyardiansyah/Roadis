@@ -14,6 +14,30 @@
       },
       "oauth_client": [
         {
+          "client_id": "1081510780391-c3lp4t0mtjli0c0arug48aisd75sabns.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.roadis",
+            "certificate_hash": "bd7b1fba40b2964624a538e2b91a8bb3eab9ce03"
+          }
+        },
+        {
+          "client_id": "1081510780391-clubbh3sdfhukpettf4nsnuu092sieno.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.roadis",
+            "certificate_hash": "1ddbf86a123e966bc611308d85eb2fdb5d50d18a"
+          }
+        },
+        {
+          "client_id": "1081510780391-sl1gdk21rktkbetrdt9734dj3f7e8ap3.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.roadis",
+            "certificate_hash": "60d6ceb1b4286abbb1419d62ad78a2c49961c86e"
+          }
+        },
+        {
           "client_id": "1081510780391-d1bj5fpfs8hd25vf995b8btl3akov3ad.apps.googleusercontent.com",
           "client_type": 3
         }
