@@ -148,27 +148,35 @@ void main() {
           const MaterialApp(home: ForgotPasswordScreen(initialEmail: _email)),
         );
         final submit = find.widgetWithText(
-          FilledButton,
+          ElevatedButton,
           'Simpan Kata Sandi Baru',
         );
-        expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+        expect(tester.widget<ElevatedButton>(submit).onPressed, isNull);
         await tester.tap(find.text('Kirim OTP ke Email'));
         await tester.pumpAndSettle();
         expect(find.text(otpRequestMessage), findsOneWidget);
 
-        final code = find.widgetWithText(TextField, 'Kode OTP');
+        final code = find.byWidgetPredicate(
+          (widget) =>
+              widget is TextField &&
+              widget.keyboardType == TextInputType.number,
+        );
         await tester.enterText(code, '01234');
         await tester.pump();
         await tester.ensureVisible(submit);
-        expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+        expect(tester.widget<ElevatedButton>(submit).onPressed, isNull);
         await tester.enterText(code, _otp);
         await tester.pump();
-        expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+        expect(tester.widget<ElevatedButton>(submit).onPressed, isNotNull);
 
-        final address = find.widgetWithText(TextField, 'Alamat Email');
+        final address = find.byWidgetPredicate(
+          (widget) =>
+              widget is TextField &&
+              widget.keyboardType == TextInputType.emailAddress,
+        );
         await tester.enterText(address, 'other@example.invalid');
         await tester.pumpAndSettle();
-        expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+        expect(tester.widget<ElevatedButton>(submit).onPressed, isNull);
         expect(find.text(otpRequestMessage), findsNothing);
       },
       () => MockClient((request) async {
