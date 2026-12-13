@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -32,6 +34,8 @@ class AuthController extends GetxController {
   final isLoadingCaptcha = false.obs;
   final isRegistrationBusy = false.obs;
   final registerOtpEmail = ''.obs;
+  final registerOtpCooldownSeconds = 0.obs;
+  Timer? _otpCooldownTimer;
 
   Future<void> loadCaptcha() async {
     if (isRegistrationBusy.value) return;
@@ -54,7 +58,22 @@ class AuthController extends GetxController {
     }
   }
 
+  void _startOtpCooldown([int seconds = 600]) {
+    _otpCooldownTimer?.cancel();
+    registerOtpCooldownSeconds.value = seconds;
+    _otpCooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (registerOtpCooldownSeconds.value <= 1) {
+        registerOtpCooldownSeconds.value = 0;
+        timer.cancel();
+      } else {
+        registerOtpCooldownSeconds.value--;
+      }
+    });
+  }
+
   void clearRegisterOtp() {
+    _otpCooldownTimer?.cancel();
+    registerOtpCooldownSeconds.value = 0;
     registerOtpEmail.value = '';
     registerOtpC.clear();
   }
@@ -88,6 +107,7 @@ class AuthController extends GetxController {
       );
       registerOtpC.clear();
       registerOtpEmail.value = email.toLowerCase();
+      _startOtpCooldown(600);
     } on AuthException catch (error) {
       _error('OTP Gagal', error.message);
     } finally {
@@ -216,13 +236,13 @@ class AuthController extends GetxController {
       if (kDebugMode) debugPrint('ROADIS Google login: ROADIS session saved');
     } on GoogleSignInException catch (e) {
       if (e.code != GoogleSignInExceptionCode.canceled) {
-        errorMessage = 'Gagal masuk dengan Google. Coba lagi.';
+        errorMessage = 'Gagal masuk dengan Google (${e.code.name}). Coba lagi.';
       }
     } on AuthException catch (e) {
       errorMessage = e.message;
-    } on FirebaseAuthException {
-      errorMessage = 'Firebase gagal mengautentikasi akun Google. Coba lagi.';
-    } catch (_) {
+    } on FirebaseAuthException catch (e) {
+      errorMessage = 'Firebase gagal mengautentikasi (${e.code}). Coba lagi.';
+    } catch (e) {
       errorMessage = 'Gagal masuk dengan Google. Coba lagi.';
     } finally {
       if (session == null && selectedGoogleAccount) {
@@ -455,6 +475,7 @@ class AuthController extends GetxController {
 
   @override
   void onClose() {
+    _otpCooldownTimer?.cancel();
     loginEmailC.dispose();
     loginPassC.dispose();
     nameC.dispose();

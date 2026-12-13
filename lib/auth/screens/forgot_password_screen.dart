@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -27,10 +29,31 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   String? _error;
   bool _busy = false;
   bool _obscurePassword = true;
+  int _otpCooldownSeconds = 0;
+  Timer? _otpCooldownTimer;
+
+  void _startOtpCooldown([int seconds = 600]) {
+    _otpCooldownTimer?.cancel();
+    setState(() => _otpCooldownSeconds = seconds);
+    _otpCooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_otpCooldownSeconds <= 1) {
+        setState(() => _otpCooldownSeconds = 0);
+        timer.cancel();
+      } else {
+        setState(() => _otpCooldownSeconds--);
+      }
+    });
+  }
 
   void _changeEmail(String value) {
     if (value.trim().toLowerCase() == _requestedEmail) return;
+    _otpCooldownTimer?.cancel();
     setState(() {
+      _otpCooldownSeconds = 0;
       _requestedEmail = null;
       _otp.clear();
       _error = null;
@@ -38,7 +61,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   Future<void> _sendOtp() async {
-    if (_busy) return;
+    if (_busy || _otpCooldownSeconds > 0) return;
     final email = _email.text.trim();
     if (!GetUtils.isEmail(email)) {
       setState(() => _error = 'Masukkan alamat email yang valid.');
@@ -57,6 +80,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         _requestedEmail = email.toLowerCase();
         _otp.clear();
       });
+      _startOtpCooldown(600);
     } on AuthException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } finally {
@@ -102,6 +126,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   void dispose() {
+    _otpCooldownTimer?.cancel();
     _email.dispose();
     _otp.dispose();
     _password.dispose();
@@ -315,11 +340,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       SizedBox(
                         height: 48,
                         child: OutlinedButton.icon(
-                          onPressed: _busy ? null : _sendOtp,
+                          onPressed: (_busy || _otpCooldownSeconds > 0)
+                              ? null
+                              : _sendOtp,
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.primaryColor,
-                            side: const BorderSide(
-                              color: AppColors.primaryColor,
+                            side: BorderSide(
+                              color: (_busy || _otpCooldownSeconds > 0)
+                                  ? Colors.grey.shade300
+                                  : AppColors.primaryColor,
                               width: 1.4,
                             ),
                             shape: RoundedRectangleBorder(
@@ -328,7 +357,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           ),
                           icon: const Icon(Icons.mail_outline_rounded, size: 19),
                           label: Text(
-                            requested ? 'Kirim Ulang OTP' : 'Kirim OTP ke Email',
+                            _otpCooldownSeconds > 0
+                                ? 'Kirim Ulang OTP (${(_otpCooldownSeconds ~/ 60).toString().padLeft(2, '0')}:${(_otpCooldownSeconds % 60).toString().padLeft(2, '0')})'
+                                : (requested
+                                    ? 'Kirim Ulang OTP'
+                                    : 'Kirim OTP ke Email'),
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,

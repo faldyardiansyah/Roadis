@@ -487,10 +487,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       Obx(() {
                         final requested = _c.registerOtpEmail.value.isNotEmpty;
                         final busy = _c.isRegistrationBusy.value;
+                        final cooldown = _c.registerOtpCooldownSeconds.value;
                         final canSend =
                             !busy &&
                             !_c.isLoadingCaptcha.value &&
-                            _c.captchaId.value.isNotEmpty;
+                            _c.captchaId.value.isNotEmpty &&
+                            cooldown == 0;
+                        final minutes = (cooldown ~/ 60).toString().padLeft(2, '0');
+                        final seconds = (cooldown % 60).toString().padLeft(2, '0');
+                        final buttonLabel = cooldown > 0
+                            ? 'Kirim Ulang OTP ($minutes:$seconds)'
+                            : (requested
+                                ? 'Kirim Ulang OTP'
+                                : 'Kirim OTP ke Email');
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -520,9 +529,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   size: 19,
                                 ),
                                 label: Text(
-                                  requested
-                                      ? 'Kirim Ulang OTP'
-                                      : 'Kirim OTP ke Email',
+                                  buttonLabel,
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
