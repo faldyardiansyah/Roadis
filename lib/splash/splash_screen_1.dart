@@ -136,7 +136,9 @@ class SplashScreen1 extends StatelessWidget {
                           onPressed: () {
                             Get.to(
                               () => const SplashScreen2(),
-                              transition: Transition.rightToLeft,
+                              transition: Transition.fadeIn,
+                              duration: const Duration(milliseconds: 260),
+                              curve: Curves.easeOutCubic,
                             );
                           },
                           style: ElevatedButton.styleFrom(

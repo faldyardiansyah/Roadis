@@ -31,8 +31,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _goRegister() async {
     await Get.toNamed(AppRoutes.register);
-    if (!mounted) return;
-    setState(() => _replay++);
   }
 
   Future<void> _goResetPassword() async {

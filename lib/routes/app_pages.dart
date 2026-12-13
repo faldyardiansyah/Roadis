@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:roadis/modules/camera/screens/report_camera_screen.dart';
 import 'package:roadis/modules/history/screens/detail_laporan_screen.dart';
@@ -19,18 +20,30 @@ class AppPages {
     GetPage(
       name: AppRoutes.splash1,
       page: () => const SplashScreen1(),
+      transition: Transition.fadeIn,
+      transitionDuration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
     ),
     GetPage(
       name: AppRoutes.onboarding,
       page: () => const OnboardingScreen(),
+      transition: Transition.fadeIn,
+      transitionDuration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
     ),
     GetPage(
       name: AppRoutes.login,
       page: () => const LoginScreen(),
+      transition: Transition.fadeIn,
+      transitionDuration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
     ),
     GetPage(
       name: AppRoutes.register,
       page: () => const RegisterScreen(),
+      transition: Transition.fadeIn,
+      transitionDuration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
     ),
     GetPage(
       name: AppRoutes.main,

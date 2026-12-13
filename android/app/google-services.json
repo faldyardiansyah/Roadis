@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "1081510780391-6lc4p93rdkm0pjs8qos12it6muvdf2at.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.roadis",
+            "certificate_hash": "4bf8bd936228e86e78322b2d4dfef80dad89036c"
+          }
+        },
+        {
           "client_id": "1081510780391-c3lp4t0mtjli0c0arug48aisd75sabns.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
