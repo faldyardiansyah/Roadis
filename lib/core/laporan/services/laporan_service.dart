@@ -56,6 +56,39 @@ class LaporanService {
         .toList();
   }
 
+  Future<void> deleteLaporan(int id) async {
+    final token = SessionStorage.getToken();
+
+    try {
+      final res = await requestBackend(
+        'DELETE',
+        Uri.parse('${ApiConfig.baseUrl}/warga/laporan/$id'),
+        headers: {
+          'Content-Type': 'application/json',
+          if (token != null) 'Authorization': 'Bearer $token',
+        },
+      ).timeout(const Duration(seconds: 15));
+
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+
+      if (res.statusCode == 200) return;
+
+      throw LaporanException(
+        body['error']?.toString() ??
+            body['message']?.toString() ??
+            'Gagal menghapus laporan',
+      );
+    } on SocketException {
+      throw LaporanException('Tidak bisa terhubung ke server');
+    } on http.ClientException {
+      throw LaporanException('Tidak bisa terhubung ke server');
+    } on TimeoutException {
+      throw LaporanException('Koneksi timeout, coba lagi');
+    } on FormatException {
+      throw LaporanException('Respons server tidak valid');
+    }
+  }
+
   List<LaporanModel> _parseList(Map<String, dynamic> body) {
     final data = body['data'];
 

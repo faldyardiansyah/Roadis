@@ -25,6 +25,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _otp = TextEditingController();
   final _password = TextEditingController();
 
+  static final Map<String, DateTime> _cooldownUntilByEmail = {};
+
   String? _requestedEmail;
   String? _error;
   bool _busy = false;
@@ -32,37 +34,64 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   int _otpCooldownSeconds = 0;
   Timer? _otpCooldownTimer;
 
-  void _startOtpCooldown([int seconds = 600]) {
+  @override
+  void initState() {
+    super.initState();
+    _syncOtpCooldownForEmail(widget.initialEmail);
+  }
+
+  int _remainingCooldownSeconds(String email) {
+    final key = email.trim().toLowerCase();
+    final until = _cooldownUntilByEmail[key];
+    if (until == null) return 0;
+    final remaining = until.difference(DateTime.now()).inSeconds;
+    if (remaining <= 0) {
+      _cooldownUntilByEmail.remove(key);
+      return 0;
+    }
+    return remaining;
+  }
+
+  void _syncOtpCooldownForEmail(String email) {
     _otpCooldownTimer?.cancel();
-    setState(() => _otpCooldownSeconds = seconds);
+    final remaining = _remainingCooldownSeconds(email);
+    if (mounted) {
+      setState(() => _otpCooldownSeconds = remaining);
+    } else {
+      _otpCooldownSeconds = remaining;
+    }
+    if (remaining <= 0) return;
     _otpCooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
         timer.cancel();
         return;
       }
-      if (_otpCooldownSeconds <= 1) {
-        setState(() => _otpCooldownSeconds = 0);
+      final next = _remainingCooldownSeconds(_email.text);
+      setState(() => _otpCooldownSeconds = next);
+      if (next <= 0) {
         timer.cancel();
-      } else {
-        setState(() => _otpCooldownSeconds--);
       }
     });
   }
 
   void _changeEmail(String value) {
-    if (value.trim().toLowerCase() == _requestedEmail) return;
-    _otpCooldownTimer?.cancel();
-    setState(() {
-      _otpCooldownSeconds = 0;
-      _requestedEmail = null;
-      _otp.clear();
-      _error = null;
-    });
+    final normalized = value.trim().toLowerCase();
+    if (normalized != _requestedEmail) {
+      setState(() {
+        _requestedEmail = null;
+        _otp.clear();
+        _error = null;
+      });
+    }
+    _syncOtpCooldownForEmail(normalized);
   }
 
   Future<void> _sendOtp() async {
-    if (_busy || _otpCooldownSeconds > 0) return;
     final email = _email.text.trim();
+    if (_busy || _remainingCooldownSeconds(email) > 0) {
+      _syncOtpCooldownForEmail(email);
+      return;
+    }
     if (!GetUtils.isEmail(email)) {
       setState(() => _error = 'Masukkan alamat email yang valid.');
       return;
@@ -76,11 +105,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     try {
       await _service.forgotPassword(email: email);
       if (!mounted) return;
+      _cooldownUntilByEmail[email.toLowerCase()] =
+          DateTime.now().add(const Duration(minutes: 10));
       setState(() {
         _requestedEmail = email.toLowerCase();
         _otp.clear();
       });
-      _startOtpCooldown(600);
+      _syncOtpCooldownForEmail(email);
     } on AuthException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } finally {

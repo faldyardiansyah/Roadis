@@ -35,6 +35,7 @@ class AuthController extends GetxController {
   final isRegistrationBusy = false.obs;
   final registerOtpEmail = ''.obs;
   final registerOtpCooldownSeconds = 0.obs;
+  final Map<String, DateTime> _registerCooldownUntil = {};
   Timer? _otpCooldownTimer;
 
   Future<void> loadCaptcha() async {
@@ -58,35 +59,51 @@ class AuthController extends GetxController {
     }
   }
 
-  void _startOtpCooldown([int seconds = 600]) {
+  int _remainingCooldownSeconds(String email) {
+    final until = _registerCooldownUntil[email.trim().toLowerCase()];
+    if (until == null) return 0;
+    final remaining = until.difference(DateTime.now()).inSeconds;
+    if (remaining <= 0) {
+      _registerCooldownUntil.remove(email.trim().toLowerCase());
+      return 0;
+    }
+    return remaining;
+  }
+
+  void _syncOtpCooldownForEmail(String email) {
     _otpCooldownTimer?.cancel();
-    registerOtpCooldownSeconds.value = seconds;
+    final remaining = _remainingCooldownSeconds(email);
+    registerOtpCooldownSeconds.value = remaining;
+    if (remaining <= 0) return;
     _otpCooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (registerOtpCooldownSeconds.value <= 1) {
-        registerOtpCooldownSeconds.value = 0;
+      final next = _remainingCooldownSeconds(registerEmailC.text);
+      registerOtpCooldownSeconds.value = next;
+      if (next <= 0) {
         timer.cancel();
-      } else {
-        registerOtpCooldownSeconds.value--;
       }
     });
   }
 
   void clearRegisterOtp() {
-    _otpCooldownTimer?.cancel();
-    registerOtpCooldownSeconds.value = 0;
     registerOtpEmail.value = '';
     registerOtpC.clear();
   }
 
   void registerEmailChanged(String value) {
-    if (value.trim().toLowerCase() != registerOtpEmail.value) {
+    final normalized = value.trim().toLowerCase();
+    if (normalized != registerOtpEmail.value) {
       clearRegisterOtp();
     }
+    _syncOtpCooldownForEmail(normalized);
   }
 
   Future<void> sendRegisterOtp() async {
     if (isRegistrationBusy.value || isLoadingCaptcha.value) return;
     final email = registerEmailC.text.trim();
+    if (_remainingCooldownSeconds(email) > 0) {
+      _syncOtpCooldownForEmail(email);
+      return;
+    }
     final challenge = captchaId.value;
     final answer = registerCaptchaC.text.trim();
     if (!GetUtils.isEmail(email)) {
@@ -107,7 +124,9 @@ class AuthController extends GetxController {
       );
       registerOtpC.clear();
       registerOtpEmail.value = email.toLowerCase();
-      _startOtpCooldown(600);
+      _registerCooldownUntil[email.toLowerCase()] =
+          DateTime.now().add(const Duration(minutes: 10));
+      _syncOtpCooldownForEmail(email);
     } on AuthException catch (error) {
       _error('OTP Gagal', error.message);
     } finally {

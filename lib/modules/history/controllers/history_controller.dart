@@ -1,5 +1,8 @@
 import 'package:get/get.dart';
 import 'package:roadis/core/laporan/models/laporan_model.dart';
+import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
+import 'package:roadis/utils/widgets/loading_overlay.dart';
+import 'package:roadis/utils/widgets/show_snackbar.dart';
 import 'package:roadis/core/laporan/services/laporan_service.dart';
 
 class HistoryController extends GetxController {
@@ -73,6 +76,28 @@ class HistoryController extends GetxController {
   void onInit() {
     super.onInit();
     fetchRiwayat();
+  }
+
+  Future<void> deleteLaporan(LaporanModel laporan) async {
+    showLoadingOverlay();
+    try{
+      await _service.deleteLaporan(laporan.id);
+      semuaLaporan.removeWhere((e) => e.id == laporan.id);
+      hideLoadingOverlay();
+      showAwesomeSnackbar(
+        title: 'Berhasil',
+        message: 'Laporan #RD-${laporan.id} berhasil dihapus.',
+        contentType: ContentType.success,
+      );
+    } catch (e) {
+      hideLoadingOverlay();
+      showAwesomeSnackbar(
+        title: 'Gagal',
+        message: 'Gagal menghapus laporan #RD-${laporan.id}. Silakan coba lagi.',
+        contentType: ContentType.failure,
+      );
+      print('Error deleting laporan: $e');
+    }
   }
 
   Future<void> fetchRiwayat() async {
