@@ -37,6 +37,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   void initState() {
     super.initState();
+    final initialNormalized = widget.initialEmail.trim().toLowerCase();
+    if (_remainingCooldownSeconds(initialNormalized) > 0) {
+      _requestedEmail = initialNormalized;
+    }
     _syncOtpCooldownForEmail(widget.initialEmail);
   }
 
@@ -76,7 +80,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   void _changeEmail(String value) {
     final normalized = value.trim().toLowerCase();
-    if (normalized != _requestedEmail) {
+    final hasActiveOtp = _remainingCooldownSeconds(normalized) > 0;
+    if (hasActiveOtp) {
+      setState(() {
+        _requestedEmail = normalized;
+        _error = null;
+      });
+    } else if (normalized != _requestedEmail) {
       setState(() {
         _requestedEmail = null;
         _otp.clear();

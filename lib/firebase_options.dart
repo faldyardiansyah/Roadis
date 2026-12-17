@@ -43,10 +43,10 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDZ_FUgCOoZiMQYWh2KTkVGyO_jPx7lk0Y',
-    appId: '1:1081510780391:android:748774809814ca28307142',
-    messagingSenderId: '1081510780391',
-    projectId: 'roadismobile',
-    storageBucket: 'roadismobile.firebasestorage.app',
+    apiKey: 'AIzaSyAI9KbG_4yOJIq1yiwAx_xbJuyLSsIrVCM',
+    appId: '1:456579990077:android:05911f37762dfd580ca054',
+    messagingSenderId: '456579990077',
+    projectId: 'roadis-app',
+    storageBucket: 'roadis-app.firebasestorage.app',
   );
 }

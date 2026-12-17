@@ -91,7 +91,9 @@ class AuthController extends GetxController {
 
   void registerEmailChanged(String value) {
     final normalized = value.trim().toLowerCase();
-    if (normalized != registerOtpEmail.value) {
+    if (_remainingCooldownSeconds(normalized) > 0) {
+      registerOtpEmail.value = normalized;
+    } else if (normalized != registerOtpEmail.value) {
       clearRegisterOtp();
     }
     _syncOtpCooldownForEmail(normalized);
@@ -151,7 +153,7 @@ class AuthController extends GetxController {
 
   static Future<void> _initGoogleSignIn() =>
       _googleInitialization ??= GoogleSignIn.instance.initialize(
-        serverClientId: '1081510780391-d1bj5fpfs8hd25vf995b8btl3akov3ad.apps.googleusercontent.com',
+        serverClientId: '456579990077-04vu8675ihg6hl5t6d09jocc2vqmo1mf.apps.googleusercontent.com',
       );
 
   bool get isLoggedIn => SessionStorage.getToken() != null;

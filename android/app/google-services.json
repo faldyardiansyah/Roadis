@@ -1,65 +1,41 @@
 {
   "project_info": {
-    "project_number": "1081510780391",
-    "project_id": "roadismobile",
-    "storage_bucket": "roadismobile.firebasestorage.app"
+    "project_number": "456579990077",
+    "project_id": "roadis-app",
+    "storage_bucket": "roadis-app.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1081510780391:android:748774809814ca28307142",
+        "mobilesdk_app_id": "1:456579990077:android:05911f37762dfd580ca054",
         "android_client_info": {
           "package_name": "com.example.roadis"
         }
       },
       "oauth_client": [
         {
-          "client_id": "1081510780391-6lc4p93rdkm0pjs8qos12it6muvdf2at.apps.googleusercontent.com",
+          "client_id": "456579990077-1675ebsklcuqcds9d6m1po6df22fovvg.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.example.roadis",
-            "certificate_hash": "4bf8bd936228e86e78322b2d4dfef80dad89036c"
+            "certificate_hash": "20b19b1ea6d9f20d810ca5bd19bf21beabdefedd"
           }
         },
         {
-          "client_id": "1081510780391-c3lp4t0mtjli0c0arug48aisd75sabns.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.example.roadis",
-            "certificate_hash": "bd7b1fba40b2964624a538e2b91a8bb3eab9ce03"
-          }
-        },
-        {
-          "client_id": "1081510780391-clubbh3sdfhukpettf4nsnuu092sieno.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.example.roadis",
-            "certificate_hash": "1ddbf86a123e966bc611308d85eb2fdb5d50d18a"
-          }
-        },
-        {
-          "client_id": "1081510780391-sl1gdk21rktkbetrdt9734dj3f7e8ap3.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.example.roadis",
-            "certificate_hash": "60d6ceb1b4286abbb1419d62ad78a2c49961c86e"
-          }
-        },
-        {
-          "client_id": "1081510780391-d1bj5fpfs8hd25vf995b8btl3akov3ad.apps.googleusercontent.com",
+          "client_id": "456579990077-04vu8675ihg6hl5t6d09jocc2vqmo1mf.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyDZ_FUgCOoZiMQYWh2KTkVGyO_jPx7lk0Y"
+          "current_key": "AIzaSyAI9KbG_4yOJIq1yiwAx_xbJuyLSsIrVCM"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "1081510780391-d1bj5fpfs8hd25vf995b8btl3akov3ad.apps.googleusercontent.com",
+              "client_id": "456579990077-04vu8675ihg6hl5t6d09jocc2vqmo1mf.apps.googleusercontent.com",
               "client_type": 3
             }
           ]
