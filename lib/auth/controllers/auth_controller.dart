@@ -251,9 +251,7 @@ class AuthController extends GetxController {
       session = result;
       if (kDebugMode) debugPrint('ROADIS Google login: ROADIS session saved');
     } on GoogleSignInException catch (e) {
-      if (e.code != GoogleSignInExceptionCode.canceled) {
-        errorMessage = 'Gagal masuk dengan Google (${e.code.name}). Coba lagi.';
-      }
+      errorMessage = 'Google Sign-In (${e.code.name}): ${e.description ?? "Dibatalkan atau konfigurasi tidak cocok."}';
     } on AuthException catch (e) {
       errorMessage = e.message;
     } catch (e) {
