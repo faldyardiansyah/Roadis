@@ -153,7 +153,7 @@ class AuthController extends GetxController {
 
   static Future<void> _initGoogleSignIn() =>
       _googleInitialization ??= GoogleSignIn.instance.initialize(
-        serverClientId: '456579990077-04vu8675ihg6hl5t6d09jocc2vqmo1mf.apps.googleusercontent.com',
+        serverClientId: '326638259992-j30gnnrje89bdm3aigp0cpviqofu39fo.apps.googleusercontent.com',
       );
 
   bool get isLoggedIn => SessionStorage.getToken() != null;
@@ -246,11 +246,6 @@ class AuthController extends GetxController {
         throw AuthException('Google tidak mengembalikan ID Token. Coba lagi.');
       }
 
-      await FirebaseAuth.instance.signInWithCredential(
-        GoogleAuthProvider.credential(idToken: idToken),
-      );
-      if (kDebugMode) debugPrint('ROADIS Google login: Firebase authenticated');
-
       final result = await _service.loginWithGoogle(idToken: idToken);
       await SessionStorage.save(result.token, result.user);
       session = result;
@@ -261,8 +256,6 @@ class AuthController extends GetxController {
       }
     } on AuthException catch (e) {
       errorMessage = e.message;
-    } on FirebaseAuthException catch (e) {
-      errorMessage = 'Firebase gagal mengautentikasi (${e.code}). Coba lagi.';
     } catch (e) {
       errorMessage = 'Gagal masuk dengan Google. Coba lagi.';
     } finally {
