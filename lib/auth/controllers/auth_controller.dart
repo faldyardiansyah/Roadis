@@ -251,7 +251,13 @@ class AuthController extends GetxController {
       session = result;
       if (kDebugMode) debugPrint('ROADIS Google login: ROADIS session saved');
     } on GoogleSignInException catch (e) {
-      errorMessage = 'Google Sign-In (${e.code.name}): ${e.description ?? "Dibatalkan atau konfigurasi tidak cocok."}';
+      final desc = (e.description ?? '').toLowerCase();
+      if (e.code != GoogleSignInExceptionCode.canceled ||
+          desc.contains('reauth') ||
+          desc.contains('[16]')) {
+        errorMessage =
+            'Gagal masuk dengan Google. Pastikan akun Google di HP aktif lalu coba lagi.';
+      }
     } on AuthException catch (e) {
       errorMessage = e.message;
     } catch (e) {
