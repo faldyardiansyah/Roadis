@@ -153,6 +153,7 @@ class AuthController extends GetxController {
 
   static Future<void> _initGoogleSignIn() =>
       _googleInitialization ??= GoogleSignIn.instance.initialize(
+        clientId: '326638259992-p58j1dc3ng9bdrl0v3mn2md2bieqmlbn.apps.googleusercontent.com',
         serverClientId: '326638259992-j30gnnrje89bdm3aigp0cpviqofu39fo.apps.googleusercontent.com',
       );
 
