@@ -1,3 +1,4 @@
+import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -5,9 +6,12 @@ import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:roadis/auth/controllers/auth_controller.dart';
+import 'package:roadis/modules/profile/controllers/profile_controller.dart';
 import 'package:roadis/modules/profile/screens/keamanan_akun_screen.dart';
 import 'package:roadis/utils/app_colors.dart';
 import 'package:roadis/utils/widgets/batik_patern.dart';
+import 'package:roadis/utils/widgets/loading_overlay.dart';
+import 'package:roadis/utils/widgets/show_snackbar.dart';
 
 class PengaturanAkunScreen extends StatefulWidget {
   const PengaturanAkunScreen({super.key});
@@ -453,7 +457,20 @@ class _PengaturanAkunScreenState extends State<PengaturanAkunScreen> {
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        onPressed: () => Navigator.pop(dialogContext),
+                        onPressed: () async {
+                          Navigator.pop(dialogContext);
+                          showLoadingOverlay(message: 'Menghapus akun...');
+                          try {
+                            await Get.find<ProfileController>().deleteAccount();
+                          } catch (e) {
+                            hideLoadingOverlay();
+                            showAwesomeSnackbar(
+                              title: 'Gagal',
+                              message: e.toString().replaceFirst('ProfileException: ', ''),
+                              contentType: ContentType.failure,
+                            );
+                          }
+                        },
                         child: Text(
                           'Hapus Akun',
                           style: GoogleFonts.plusJakartaSans(

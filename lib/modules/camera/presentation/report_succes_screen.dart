@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_confetti/flutter_confetti.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lottie/lottie.dart';
@@ -32,6 +33,24 @@ class _ReportSuccessScreenState extends State<ReportSuccessScreen> {
             ? widget.report['tipe_kerusakan'].toString()
             : (widget.report['judul']?.toString() ?? 'Laporan kerusakan jalan');
     LocalNotificationService.notifyReportSent(reportId: id, title: judul);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Confetti.launch(
+        context,
+        options: const ConfettiOptions(
+          particleCount: 70,
+          spread: 70,
+          y: 0.35,
+          colors: [
+            Color(0xFF0077B6),
+            Color(0xFF38BDF8),
+            Color(0xFFF59E0B),
+            Color(0xFF10B981),
+            Color(0xFFFFFFFF),
+          ],
+        ),
+      );
+    });
   }
 
   @override

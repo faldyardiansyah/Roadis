@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:roadis/auth/controllers/auth_controller.dart';
 import 'package:roadis/core/laporan/models/laporan_model.dart';
 import 'package:roadis/core/laporan/services/laporan_service.dart';
+import 'package:roadis/utils/widgets/loading_overlay.dart';
 import '../services/profile_service.dart';
 
 class ProfileController extends GetxController {
@@ -81,6 +82,12 @@ class ProfileController extends GetxController {
   }
 
   Future<void> logout() async {
+    await authC.logout();
+  }
+
+  Future<void> deleteAccount() async {
+    await _profileService.deleteAccount();
+    hideLoadingOverlay();
     await authC.logout();
   }
 }
