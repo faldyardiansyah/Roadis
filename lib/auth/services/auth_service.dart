@@ -79,10 +79,13 @@ class AuthService {
         'captcha_answer': captchaAnswer,
       },
       expected: 200,
-      otpError: (status, _) => switch (status) {
+      otpError: (status, message) => switch (status) {
         400 => _invalidCaptchaMessage,
+        409 => 'Email sudah terdaftar. Silakan masuk dengan akun Anda.',
         429 => _otpRequestLimit,
-        _ => 'Permintaan kode OTP gagal. Coba lagi nanti.',
+        _ => message.trim().isNotEmpty
+            ? message
+            : 'Permintaan kode OTP gagal. Coba lagi nanti.',
       },
     );
   }
@@ -138,8 +141,11 @@ class AuthService {
         otpError: (status, message) => switch (status) {
           400 when message.startsWith('Kode OTP') => _invalidOtpMessage,
           400 when message.contains('CAPTCHA') => _invalidCaptchaMessage,
+          409 => 'Email sudah terdaftar. Silakan masuk atau gunakan email lain.',
           429 => _otpAttemptLimit,
-          _ => 'Pendaftaran gagal. Periksa isian Anda atau coba lagi nanti.',
+          _ => message.trim().isNotEmpty
+              ? message
+              : 'Pendaftaran gagal. Periksa isian Anda atau coba lagi nanti.',
         },
       );
       return null;
