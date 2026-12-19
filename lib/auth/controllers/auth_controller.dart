@@ -252,6 +252,7 @@ class AuthController extends GetxController {
       session = result;
       if (kDebugMode) debugPrint('ROADIS Google login: ROADIS session saved');
     } on GoogleSignInException catch (e) {
+      debugPrint('ROADIS GoogleSignInException: code=${e.code}, desc=${e.description}, details=${e.details}');
       final desc = (e.description ?? '').toLowerCase();
       if (e.code != GoogleSignInExceptionCode.canceled ||
           desc.contains('reauth') ||
