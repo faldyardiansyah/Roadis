@@ -100,13 +100,38 @@ jobs:
 
           APP_VERSION="${TAG#v}"
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "Build mode: $MODE"
+
+          COMMON_ARGS=(
+            --target-platform android-arm64
+            --build-name="$APP_VERSION"
+            --build-number="${{ github.run_number }}"
+            --dart-define=API_BASE_URL="$API_BASE_URL"
+            --dart-define=APP_VERSION="$APP_VERSION"
+          )
+
           if [ "$MODE" = "debug" ]; then
-            flutter build apk --debug --build-name="$APP_VERSION" --build-number="${{ github.run_number }}" --dart-define=API_BASE_URL="$API_BASE_URL" --dart-define=APP_VERSION="$APP_VERSION"
+            flutter build apk --debug "${COMMON_ARGS[@]}"
             cp build/app/outputs/flutter-apk/app-debug.apk roadis-mobile.apk
           else
-            flutter build apk --release --build-name="$APP_VERSION" --build-number="${{ github.run_number }}" --dart-define=API_BASE_URL="$API_BASE_URL" --dart-define=APP_VERSION="$APP_VERSION"
+            flutter build apk --release --obfuscate --split-debug-info=build/symbols "${COMMON_ARGS[@]}"
             cp build/app/outputs/flutter-apk/app-release.apk roadis-mobile.apk
           fi
+
+      - name: Print APK signing SHA-1 (cocokkan dengan Google Cloud Console)
+        run: |
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n1)
+          echo "SHA-1 yang menandatangani roadis-mobile.apk:"
+          "$APKSIGNER" verify --print-certs roadis-mobile.apk | grep -E "SHA-1|SHA-256"
+          ls -lh roadis-mobile.apk
+
+      - name: Upload debug symbols (untuk baca stack trace)
+        if: steps.build.outputs.mode == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: roadis-symbols-${{ steps.tag.outputs.name }}
+          path: build/symbols
+          retention-days: 90
 
       - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
