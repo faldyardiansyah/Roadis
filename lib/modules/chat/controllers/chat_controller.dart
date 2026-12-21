@@ -29,9 +29,9 @@ class ChatController extends GetxController {
 
     muatChat();
 
-    // Memeriksa balasan admin secara berkala.
+    // Memeriksa balasan admin secara berkala agar terasa realtime.
     _timer = Timer.periodic(
-      const Duration(seconds: 5),
+      const Duration(seconds: 2),
       (_) => muatChat(silent: true),
     );
   }

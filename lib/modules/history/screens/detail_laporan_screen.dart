@@ -27,6 +27,21 @@ class DetailLaporanScreen extends StatefulWidget {
 class _DetailLaporanScreenState extends State<DetailLaporanScreen> {
   LaporanModel get laporan => widget.laporan;
 
+  bool get _isChatAllowed {
+    if (!widget.allowChat) return false;
+    final jenis = (laporan.jenisJalan ?? '').toLowerCase();
+    final kewenangan = (laporan.kewenanganJalan ?? '').toLowerCase();
+    if (jenis.contains('nasional') ||
+        jenis.contains('provinsi') ||
+        jenis.contains('pusat') ||
+        kewenangan.contains('nasional') ||
+        kewenangan.contains('provinsi') ||
+        kewenangan.contains('pusat')) {
+      return false;
+    }
+    return true;
+  }
+
   late final String _tag;
   late final DetailLaporanController _c;
 
@@ -1458,7 +1473,7 @@ class _DetailLaporanScreenState extends State<DetailLaporanScreen> {
                 ),
               ),
             ),
-            if (widget.allowChat) ...[
+            if (_isChatAllowed) ...[
               const SizedBox(width: 10),
               Expanded(
                 flex: 3,
