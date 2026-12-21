@@ -150,41 +150,8 @@ class ReportFormController extends GetxController {
   }
 
   Future<void> detectWilayah(LatLng point) async {
-    if (wilayahList.isEmpty || _wilayahSelectedManually) return;
-
-    try {
-      final marks = await geo.placemarkFromCoordinates(
-        point.latitude,
-        point.longitude,
-      );
-
-      if (isClosed ||
-          marks.isEmpty ||
-          _wilayahSelectedManually ||
-          pickedPoint.value != point) {
-        return;
-      }
-
-      final m = marks.first;
-      final candidates = [
-        m.subLocality,
-        m.locality,
-        m.subAdministrativeArea,
-        m.administrativeArea,
-      ].whereType<String>().map(_norm).where((e) => e.isNotEmpty).toList();
-
-      for (final w in wilayahList) {
-        final name = _norm(w.nama);
-        if (name.isEmpty) continue;
-
-        if (candidates.any((c) => c.contains(name) || name.contains(c))) {
-          selectedWilayahId.value = w.id;
-          return;
-        }
-      }
-    } catch (_) {
-      // Wilayah masih dapat dipilih secara manual.
-    }
+    // Wilayah dibiarkan kosong secara default agar pengguna memilih sendiri.
+    return;
   }
 
   void selectWilayah(int? id) {
