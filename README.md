@@ -6,7 +6,7 @@
 
 *#LaporkanKerusakanJalan, Bangun Jalan yang Lebih Baik*
 
-<img src="docs/poster.png" alt="Poster ROADIS" width="420">
+<img src="docs/poster.webp" alt="Poster ROADIS" width="420">
 
 </div>
 
